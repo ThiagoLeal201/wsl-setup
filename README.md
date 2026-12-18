@@ -1,64 +1,85 @@
 # wsl-setup
 
-Configuração padrão de uma máquina Windows para desenvolver no Linux (WSL + Ubuntu).
+Configuração padrão de máquina de desenvolvimento, em dois cenários:
 
 ```
 wsl-setup/
-├── windows/   1º  PowerShell no Windows: programas, WSL, Ubuntu e terminal padrão
-└── linux/     2º  Ansible dentro do Ubuntu: pacotes, git, shell, kubernetes, terraform, cloud
+├── windows/                 Caso 1: Windows + WSL
+│   ├── setup.ps1            roda tudo em ordem (etapas abaixo)
+│   ├── install-apps.ps1     Windows Terminal, VS Code + extensão WSL, Git (winget)
+│   ├── install-wsl.ps1      WSL 2 + Ubuntu + usuário Linux
+│   ├── configure-terminal.ps1  Linux como terminal padrão + atalho "VS Code (Ubuntu)"
+│   └── wsl/                 extras do Linux que só fazem sentido no WSL
+│       ├── bootstrap.sh     aplica linux/ + estes extras
+│       ├── config.yml
+│       └── tasks/           wsl.conf, login do git do Windows, kubeconfig do Windows
+└── linux/                   Caso 2: Linux puro (Ubuntu/Debian); também é a base do WSL
+    ├── bootstrap.sh
+    ├── config.yml
+    └── tasks/               base, git, shell, kubernetes, terraform, cloud
 ```
-
-As duas partes podem ser usadas separadamente:
-
-- **Máquina nova:** `windows/` e depois `linux/`.
-- **WSL já existente:** só `linux/`.
 
 Tudo pode ser rodado de novo: cada passo pula o que já está feito.
 
 ---
 
-## Caso 1: máquina nova (começa pelo Windows)
+## Caso 1: Windows + WSL
 
 1. Baixe o repositório no Windows (`git clone` ou "Download ZIP" no GitHub).
-2. No PowerShell, **dentro da pasta do repositório**:
+2. Ajuste `linux/config.yml` (nome/e-mail do git, o que instalar) e, se quiser, `windows/wsl/config.yml`.
+3. No PowerShell, **dentro da pasta do repositório**:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\windows\setup.ps1
    ```
 
-   | Etapa | Script | O que faz |
-   |---|---|---|
-   | 1 | `install-apps.ps1` | Windows Terminal, VS Code + extensão WSL e Git for Windows (via winget) |
-   | 2 | `install-wsl.ps1` | WSL 2 e Ubuntu 24.04; pede para você criar **usuário e senha** do Linux |
-   | 3 | `configure-terminal.ps1` | Linux como terminal padrão (Windows Terminal e VS Code) e atalho **VS Code (Ubuntu)** |
-   | 4 | `setup.ps1` | Copia o repositório para `~/wsl-setup` dentro do Linux (mantendo o remote do git) |
+   | Etapa | O que faz |
+   |---|---|
+   | 1. `install-apps.ps1` | Windows Terminal, VS Code + extensão WSL e Git for Windows (via winget) |
+   | 2. `install-wsl.ps1` | WSL 2 e Ubuntu 24.04; pede para você criar **usuário e senha** do Linux |
+   | 3. `configure-terminal.ps1` | Linux como terminal padrão (Windows Terminal e VS Code) e atalho **VS Code (Ubuntu)** |
+   | 4. Cópia do repositório | Copia o repositório para `~/wsl-setup` no Linux (mantendo o remote do git) |
+   | 5. `wsl/bootstrap.sh` | Configura o Linux: `linux/` + extras do WSL; pede a **senha do sudo** |
 
    > Em um Windows **sem WSL**, a etapa 2 instala o WSL e pede para **reiniciar**.
    > Depois de reiniciar, rode o mesmo comando de novo: ele continua de onde parou.
 
-3. Abra o **Windows Terminal** (já abre no Ubuntu) e siga o caso 2.
+   Opções: `-Distro Ubuntu-26.04` (outra distro), `-SkipLinux` (para antes da etapa 5),
+   `-LinuxRepoDir <pasta>` (destino no Linux, padrão `wsl-setup`).
 
-Para usar outra distro: `.\windows\setup.ps1 -Distro Ubuntu-26.04`.
-
-## Caso 2: configurar o Linux (WSL já existe)
-
-Dentro do Ubuntu. O repositório tem que estar **no Linux** (ex.: `~/wsl-setup`), não em `/mnt/c`:
-lá é mais rápido, e o Ansible ignora o `ansible.cfg` em pastas do Windows.
+Para reaplicar só a parte do Linux depois, no terminal Ubuntu:
 
 ```bash
-git clone <url-do-repo> ~/wsl-setup    # se ainda não estiver lá
+cd ~/wsl-setup/windows/wsl && bash bootstrap.sh
+```
+
+### Extras do WSL (`windows/wsl/`)
+
+| Tag | Conteúdo |
+|---|---|
+| `wsl` | `/etc/wsl.conf`: systemd, usuário padrão, integração com o Windows (`code .`, `explorer.exe .`) |
+| `git` | git do Linux usa o login do Windows (Git Credential Manager do Git for Windows) |
+| `kubernetes` | `~/.kube/config` ligado ao `C:\Users\<usuario>\.kube\config` (mesmos clusters nos dois lados) |
+
+## Caso 2: Linux puro (Ubuntu/Debian)
+
+```bash
+git clone <url-do-repo> ~/wsl-setup
 cd ~/wsl-setup/linux
 vim config.yml          # nome/e-mail do git e o que instalar
 bash bootstrap.sh       # pede a senha do sudo
 ```
 
+Outras distros (Fedora, Arch...) não são suportadas: o playbook usa `apt` e repositórios `.deb`.
+
+## O que o `linux/` configura (os dois casos)
+
 | Tag | Conteúdo |
 |---|---|
 | `base` | `apt upgrade`, pacotes essenciais (build-essential, curl, jq, unzip, vim...), `~/.local/bin` |
-| `wsl` | `/etc/wsl.conf`: systemd, usuário padrão, integração com o Windows (`code .`, `explorer.exe .`) |
-| `git` | nome, e-mail, branch padrão, `pull.rebase`, e login compartilhado com o Windows (Git Credential Manager) |
+| `git` | nome, e-mail, branch padrão, `pull.rebase`, `fetch.prune` |
 | `shell` | `files/bashrc.sh`: PATH, histórico, aliases (`k`, `tf`, `ll`, `gs`...) e autocomplete |
-| `kubernetes` | `kubectl` (repo oficial), `helm` e `k9s` (última release), `~/.kube/config` ligado ao do Windows |
+| `kubernetes` | `kubectl` (repo oficial), `helm` e `k9s` (última release) |
 | `terraform` | `terraform` (repo da HashiCorp) |
 | `cloud` | AWS CLI, Azure CLI e/ou gcloud, conforme ligado no `config.yml` |
 

@@ -3,6 +3,7 @@
 #   2. install-wsl.ps1         WSL 2 + Ubuntu + usuario Linux
 #   3. configure-terminal.ps1  Linux como terminal padrao (Windows Terminal e VS Code)
 #   4. Copia este repositorio para ~/wsl-setup dentro do Linux
+#   5. Configura o Linux: windows/wsl/bootstrap.sh (linux/ + extras do WSL; pede a senha do sudo)
 #
 # Uso (PowerShell, a partir da pasta do repositorio no Windows):
 #   powershell -ExecutionPolicy Bypass -File .\windows\setup.ps1 [-Distro Ubuntu-24.04]
@@ -13,7 +14,9 @@
 param(
     [string]$Distro = 'Ubuntu-24.04',
     # Pasta (relativa a home do Linux) para onde o repositorio e copiado.
-    [string]$LinuxRepoDir = 'wsl-setup'
+    [string]$LinuxRepoDir = 'wsl-setup',
+    # Nao roda a configuracao do Linux (windows/wsl/bootstrap.sh) no final.
+    [switch]$SkipLinux
 )
 
 $ErrorActionPreference = 'Stop'
@@ -67,8 +70,23 @@ Invoke-Step 'Repositorio no Linux' {
     Write-Host "[ok] Repositorio copiado para $target"
 }
 
+$linuxCmd = "cd ~/$LinuxRepoDir/windows/wsl && bash bootstrap.sh"
+
+if ($SkipLinux) {
+    Write-Host ""
+    Write-Host "Lado Windows pronto. Para configurar o Linux, no terminal Ubuntu:" -ForegroundColor Green
+    Write-Host "  vim ~/$LinuxRepoDir/linux/config.yml    # nome/e-mail do git e o que instalar"
+    Write-Host "  $linuxCmd"
+    exit 0
+}
+
+Invoke-Step 'Configuracao do Linux' {
+    Write-Host "Usa ~/$LinuxRepoDir/linux/config.yml e windows/wsl/config.yml. A senha pedida e a do sudo do Linux."
+    wsl.exe -d $Distro -- bash -lc $linuxCmd
+    if ($LASTEXITCODE -ne 0) {
+        throw "A configuracao do Linux falhou (codigo $LASTEXITCODE). Corrija e rode de novo no Ubuntu: $linuxCmd"
+    }
+}
+
 Write-Host ""
-Write-Host "Lado Windows pronto. Proximo passo, no terminal Ubuntu:" -ForegroundColor Green
-Write-Host "  cd ~/$LinuxRepoDir/linux"
-Write-Host "  vim config.yml       # nome/e-mail do git e o que instalar"
-Write-Host "  bash bootstrap.sh"
+Write-Host "Tudo pronto. Feche e abra o Windows Terminal e o VS Code." -ForegroundColor Green

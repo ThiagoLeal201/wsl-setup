@@ -1,0 +1,41 @@
+# Extras para o Linux rodando no WSL. Roda depois de linux/playbook.yml,
+# pelo windows/wsl/bootstrap.sh.
+- name: Extras do WSL
+  hosts: localhost
+  connection: local
+  gather_facts: true
+
+  vars_files:
+    - config.yml
+
+  vars:
+    user_home: "{{ ansible_env.HOME }}"
+    windows_home: "/mnt/c/Users/{{ windows_user }}"
+
+  pre_tasks:
+    - name: Garante que está no WSL
+      ansible.builtin.assert:
+        that: "'microsoft' in ansible_kernel | lower"
+        fail_msg: "Isto não é um WSL. Em Linux puro, use só linux/bootstrap.sh."
+        quiet: true
+      tags: [always]
+
+  tasks:
+    - name: wsl.conf
+      ansible.builtin.import_tasks: tasks/wsl.yml
+      tags: [wsl]
+
+    - name: Login do git compartilhado com o Windows
+      ansible.builtin.import_tasks: tasks/git-credential.yml
+      when: git_use_windows_credentials
+      tags: [git]
+
+    - name: Kubeconfig compartilhado com o Windows
+      ansible.builtin.import_tasks: tasks/kubeconfig.yml
+      when: kubeconfig_link_windows
+      tags: [kubernetes]
+
+  handlers:
+    - name: Aviso para reiniciar o WSL
+      ansible.builtin.debug:
+        msg: "/etc/wsl.conf mudou: rode 'wsl --shutdown' no Windows e abra o terminal de novo."

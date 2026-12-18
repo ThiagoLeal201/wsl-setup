@@ -1,0 +1,12 @@
+# Extras do WSL, aplicados depois da configuração de linux/config.yml.
+
+# Usuário do Windows (para achar C:\Users\<usuario> em /mnt/c).
+windows_user: ""
+
+# Usa o login do Windows (GitHub, Azure DevOps etc.) no git do Linux,
+# via Git Credential Manager do Git for Windows.
+git_use_windows_credentials: true
+
+# Cria ~/.kube/config como link para C:\Users\<windows_user>\.kube\config,
+# se esse arquivo existir (mesmos clusters no Windows e no Linux).
+kubeconfig_link_windows: true

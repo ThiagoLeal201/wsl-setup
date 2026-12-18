@@ -1,13 +1,11 @@
-# Configuração padrão do usuário Linux (WSL).
-# Ajuste os valores e rode ./bootstrap.sh (ou: bash bootstrap.sh).
+# Configuração padrão do usuário Linux (Ubuntu/Debian).
+# Ajuste os valores e rode: bash bootstrap.sh
+# No WSL, os extras do Windows ficam em windows/wsl/config.yml.
 
 # --- Git ------------------------------------------------------------------
 git_user_name: ""          # obrigatório
 git_user_email: ""          # obrigatório
 git_default_branch: main
-
-# Usuário do Windows (para achar C:\Users\<usuario> em /mnt/c).
-windows_user: ""
 
 # --- Pacotes base (apt) ---------------------------------------------------
 base_packages:
@@ -31,9 +29,6 @@ base_packages:
 install_kubernetes: true
 # Canal minor do repositório oficial pkgs.k8s.io (atualize quando quiser subir).
 kubernetes_version: "v1.35"
-# Cria ~/.kube/config como link para C:\Users\<windows_user>\.kube\config,
-# se esse arquivo existir (mesmos clusters no Windows e no Linux).
-kubeconfig_link_windows: true
 
 # Ferramentas instaladas a partir da última release do GitHub em ~/.local/bin.
 # TAG = tag da release (ex.: v4.0.1), ARCH = amd64/arm64.
