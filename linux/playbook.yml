@@ -47,6 +47,11 @@
       when: install_zsh
       tags: [zsh]
 
+    - name: Docker
+      ansible.builtin.import_tasks: tasks/docker.yml
+      when: install_docker
+      tags: [docker]
+
     - name: Kubernetes
       ansible.builtin.import_tasks: tasks/kubernetes.yml
       when: install_kubernetes

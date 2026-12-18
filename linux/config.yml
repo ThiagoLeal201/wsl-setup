@@ -47,6 +47,11 @@ zsh_update_plugins: false        # true = atualiza Oh My Zsh/tema/plugins a cada
 # Fonte MesloLGS NF em ~/.local/share/fonts (para terminais gráficos do Linux).
 install_nerd_font: true
 
+# --- Docker ---------------------------------------------------------------
+# Docker Engine oficial (docker-ce + buildx + compose), direto no Linux.
+# No WSL substitui o Docker Desktop: não use os dois ao mesmo tempo.
+install_docker: true
+
 # --- Kubernetes -----------------------------------------------------------
 install_kubernetes: true
 # Canal minor do repositório oficial pkgs.k8s.io (atualize quando quiser subir).

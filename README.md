@@ -19,7 +19,7 @@ wsl-setup/
     ├── config.yml           valores padrão (versionado)
     ├── config.local.yml.example   modelo para seus valores pessoais
     ├── templates/zshrc.j2
-    └── tasks/               base, git, shell, zsh, kubernetes, terraform, cloud
+    └── tasks/               base, git, shell, zsh, docker, kubernetes, terraform, cloud
 ```
 
 Tudo pode ser rodado de novo: cada passo pula o que já está feito.
@@ -91,6 +91,7 @@ Outras distros (Fedora, Arch...) não são suportadas: o playbook usa `apt` e re
 | `git` | nome, e-mail, branch padrão, `pull.rebase`, `fetch.prune` |
 | `shell` | `files/shell-common.sh` (PATH, editor, aliases comuns) e `files/bashrc.sh` (histórico, aliases `k`, `tf`, `gs`..., autocomplete) |
 | `zsh` | zsh como shell padrão + **Oh My Zsh** + tema **Powerlevel10k** + plugins `zsh-autosuggestions`, `zsh-syntax-highlighting`, `git`, `kubectl`, `helm`, `terraform`, `docker`; fonte MesloLGS NF |
+| `docker` | Docker Engine oficial (`docker-ce`, `buildx`, `compose`) com systemd; seu usuário no grupo `docker`. No WSL substitui o Docker Desktop |
 | `kubernetes` | `kubectl` (repo oficial), `helm` e `k9s` (última release) |
 | `terraform` | `terraform` (repo da HashiCorp) |
 | `cloud` | AWS CLI, Azure CLI e/ou gcloud, conforme ligado no `config.yml` |
