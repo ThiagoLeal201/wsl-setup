@@ -29,6 +29,15 @@
           Detectado: {{ ansible_distribution }} {{ ansible_distribution_version }}.
         quiet: true
 
+  handlers:
+    - name: Atualiza o cache de fontes
+      ansible.builtin.command: fc-cache -f
+      changed_when: true
+
+    - name: Aviso sobre o grupo docker
+      ansible.builtin.debug:
+        msg: "Você entrou no grupo docker: abra um terminal novo (no WSL, 'wsl --shutdown') para usar docker sem sudo."
+
   tasks:
     - name: Base
       ansible.builtin.import_tasks: tasks/base.yml
@@ -47,6 +56,11 @@
       when: install_zsh
       tags: [zsh]
 
+    - name: Devtools
+      ansible.builtin.import_tasks: tasks/devtools.yml
+      when: install_devtools
+      tags: [devtools]
+
     - name: Docker
       ansible.builtin.import_tasks: tasks/docker.yml
       when: install_docker
@@ -61,6 +75,11 @@
       ansible.builtin.import_tasks: tasks/terraform.yml
       when: install_terraform
       tags: [terraform]
+
+    - name: Segurança
+      ansible.builtin.import_tasks: tasks/security.yml
+      when: install_security
+      tags: [security]
 
     - name: Cloud
       ansible.builtin.import_tasks: tasks/cloud.yml

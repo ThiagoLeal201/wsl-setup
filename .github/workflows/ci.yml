@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"   # toda segunda: pega quebras de releases novas das ferramentas
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (pre-commit + ansible-lint)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # gitleaks varre o histórico
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: pre-commit (gitleaks, shellcheck, yaml, finais de linha)
+        run: |
+          pip install pre-commit
+          pre-commit run --all-files --show-diff-on-failure
+      - name: ansible-lint
+        run: |
+          pip install ansible-lint
+          ansible-galaxy collection install community.general
+          ansible-lint linux/playbook.yml windows/wsl/playbook.yml
+
+  powershell:
+    name: PowerShell (PSScriptAnalyzer)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Scripts ASCII e parse no Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $fail = $false
+          foreach ($f in Get-ChildItem windows -Filter *.ps1 -Recurse) {
+            $bytes = [IO.File]::ReadAllBytes($f.FullName)
+            if ($bytes | Where-Object { $_ -gt 127 }) { Write-Error "$($f.Name): caracteres fora do ASCII"; $fail = $true }
+            $errs = $null
+            [void][Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errs)
+            if ($errs) { $errs | ForEach-Object { Write-Error "$($f.Name): $_" }; $fail = $true }
+          }
+          if ($fail) { exit 1 }
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $r = Invoke-ScriptAnalyzer -Path windows -Recurse -Severity Warning,Error -ExcludeRule PSAvoidUsingWriteHost
+          $r | Format-Table -AutoSize
+          if ($r) { exit 1 }
+
+  playbook:
+    name: Playbook em ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "debian:12"]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Aplica linux/ duas vezes (idempotência) e testa as ferramentas
+        run: docker run --rm -v "$PWD:/repo:ro" "${{ matrix.image }}" bash /repo/tests/container-test.sh

@@ -46,6 +46,7 @@
   loop:
     - containerd
     - docker
+  when: docker_manage_service
 
 - name: Usuário no grupo docker (usar docker sem sudo)
   become: true
@@ -53,9 +54,4 @@
     name: "{{ ansible_user_id }}"
     groups: docker
     append: true
-  register: docker_group
-
-- name: Aviso sobre o grupo docker
-  ansible.builtin.debug:
-    msg: "Você entrou no grupo docker: abra um terminal novo (no WSL, 'wsl --shutdown') para usar docker sem sudo."
-  when: docker_group is changed
+  notify: Aviso sobre o grupo docker

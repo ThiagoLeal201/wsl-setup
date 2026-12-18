@@ -37,7 +37,7 @@
       tags: [always]
 
   tasks:
-    - name: wsl.conf
+    - name: Configura o wsl.conf
       ansible.builtin.import_tasks: tasks/wsl.yml
       tags: [wsl]
 

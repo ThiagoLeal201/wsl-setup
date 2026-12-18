@@ -2,11 +2,19 @@
 # Valores pessoais vão em config.local.yml (ignorado pelo git), que sobrescreve
 # este arquivo. Veja config.local.yml.example. Depois: bash bootstrap.sh
 # No WSL, os extras do Windows ficam em windows/wsl/config.yml.
+#
+# Ferramentas "*_tools" vêm da última release no GitHub e vão para ~/.local/bin.
+# Placeholders na url: TAG (v1.2.3), VERSION (1.2.3), ARCH (amd64/arm64, ou o
+# nome usado pelo projeto via arch_map). Detalhes em tasks/github_release.yml.
 
 # --- Git ------------------------------------------------------------------
 git_user_name: ""          # obrigatório: defina no config.local.yml
 git_user_email: ""         # obrigatório: defina no config.local.yml
 git_default_branch: main
+# Assina commits e tags com chave SSH (selo "Verified" no GitHub). Gera a
+# chave se não existir; cadastre o .pub no GitHub como "Signing key".
+git_ssh_signing: false
+git_signing_key: "{{ user_home }}/.ssh/id_ed25519"
 
 # --- Pacotes base (apt) ---------------------------------------------------
 base_packages:
@@ -32,7 +40,8 @@ zsh_default_shell: true          # troca o shell do usuário para zsh
 # Estilo inicial do prompt: lean | classic | rainbow | pure
 # (só vale na primeira vez; depois use `p10k configure`).
 p10k_style: lean
-# Plugins do Oh My Zsh. zsh-syntax-highlighting precisa ser o último.
+# Plugins do Oh My Zsh. zsh-autosuggestions e zsh-syntax-highlighting são
+# adicionados sempre no final; os de devtools entram se install_devtools.
 zsh_plugins:
   - git
   - sudo
@@ -41,24 +50,66 @@ zsh_plugins:
   - kubectl
   - helm
   - terraform
-  - zsh-autosuggestions
-  - zsh-syntax-highlighting
 zsh_update_plugins: false        # true = atualiza Oh My Zsh/tema/plugins a cada execução
 # Fonte MesloLGS NF em ~/.local/share/fonts (para terminais gráficos do Linux).
 install_nerd_font: true
+
+# --- Ferramentas de produtividade ----------------------------------------
+install_devtools: true
+devtools_packages:               # apt
+  - fzf                          # busca interativa (Ctrl+R no histórico)
+  - ripgrep                      # rg: grep rápido
+  - fd-find                      # fd: find simples (link em ~/.local/bin/fd)
+  - bat                          # bat: cat com cores (link em ~/.local/bin/bat)
+  - tmux
+  - direnv                       # variáveis de ambiente por pasta (.envrc)
+  - pre-commit
+devtools_tools:
+  - name: yq
+    repo: mikefarah/yq
+    url: https://github.com/mikefarah/yq/releases/download/TAG/yq_linux_ARCH
+    archive: false
+    version_args: --version
+  - name: eza
+    repo: eza-community/eza
+    url: https://github.com/eza-community/eza/releases/download/TAG/eza_ARCH-unknown-linux-gnu.tar.gz
+    arch_map: {amd64: x86_64, arm64: aarch64}
+    binary_in_archive: eza
+    version_args: --version
+  - name: lazygit
+    repo: jesseduffield/lazygit
+    url: https://github.com/jesseduffield/lazygit/releases/download/TAG/lazygit_VERSION_linux_ARCH.tar.gz
+    arch_map: {amd64: x86_64, arm64: arm64}
+    binary_in_archive: lazygit
+    version_args: --version
+  - name: lazydocker
+    repo: jesseduffield/lazydocker
+    url: https://github.com/jesseduffield/lazydocker/releases/download/TAG/lazydocker_VERSION_Linux_ARCH.tar.gz
+    arch_map: {amd64: x86_64, arm64: arm64}
+    binary_in_archive: lazydocker
+    version_args: --version
+  - name: gh
+    repo: cli/cli
+    url: https://github.com/cli/cli/releases/download/TAG/gh_VERSION_linux_ARCH.tar.gz
+    binary_in_archive: gh_VERSION_linux_ARCH/bin/gh
+    version_args: --version
+  - name: mise                   # versões por projeto (terraform, node, python...)
+    repo: jdx/mise
+    url: https://github.com/jdx/mise/releases/download/TAG/mise-TAG-linux-ARCH
+    arch_map: {amd64: x64, arm64: arm64}
+    archive: false
+    version_args: --version
 
 # --- Docker ---------------------------------------------------------------
 # Docker Engine oficial (docker-ce + buildx + compose), direto no Linux.
 # No WSL substitui o Docker Desktop: não use os dois ao mesmo tempo.
 install_docker: true
+docker_manage_service: true      # false em containers sem systemd (CI)
 
 # --- Kubernetes -----------------------------------------------------------
 install_kubernetes: true
 # Canal minor do repositório oficial pkgs.k8s.io (atualize quando quiser subir).
 kubernetes_version: "v1.35"
-
-# Ferramentas instaladas a partir da última release do GitHub em ~/.local/bin.
-# TAG = tag da release (ex.: v4.0.1), ARCH = amd64/arm64.
 kubernetes_tools:
   - name: helm
     repo: helm/helm
@@ -70,11 +121,107 @@ kubernetes_tools:
     url: https://github.com/derailed/k9s/releases/download/TAG/k9s_Linux_ARCH.tar.gz
     binary_in_archive: k9s
     version_args: version --short
+  - name: kubectx                # troca de cluster
+    repo: ahmetb/kubectx
+    url: https://github.com/ahmetb/kubectx/releases/download/TAG/kubectx_TAG_linux_ARCH.tar.gz
+    arch_map: {amd64: x86_64, arm64: arm64}
+    binary_in_archive: kubectx
+    version_args: --version
+  - name: kubens                 # troca de namespace
+    repo: ahmetb/kubectx
+    url: https://github.com/ahmetb/kubectx/releases/download/TAG/kubens_TAG_linux_ARCH.tar.gz
+    arch_map: {amd64: x86_64, arm64: arm64}
+    binary_in_archive: kubens
+    version_args: --version
+  - name: stern                  # logs de vários pods
+    repo: stern/stern
+    url: https://github.com/stern/stern/releases/download/TAG/stern_VERSION_linux_ARCH.tar.gz
+    binary_in_archive: stern
+    version_args: --version
+  - name: kind                   # cluster local no Docker
+    repo: kubernetes-sigs/kind
+    url: https://github.com/kubernetes-sigs/kind/releases/download/TAG/kind-linux-ARCH
+    archive: false
+    version_args: version
+  - name: kustomize
+    repo: kubernetes-sigs/kustomize
+    url: https://github.com/kubernetes-sigs/kustomize/releases/download/TAG/kustomize_vVERSION_linux_ARCH.tar.gz
+    binary_in_archive: kustomize
+    version_args: version
 
 # --- Terraform ------------------------------------------------------------
 install_terraform: true
+terraform_tools:
+  - name: tflint
+    repo: terraform-linters/tflint
+    url: https://github.com/terraform-linters/tflint/releases/download/TAG/tflint_linux_ARCH.zip
+    binary_in_archive: tflint
+    version_args: --version
+  - name: terraform-docs
+    repo: terraform-docs/terraform-docs
+    url: https://github.com/terraform-docs/terraform-docs/releases/download/TAG/terraform-docs-TAG-linux-ARCH.tar.gz
+    binary_in_archive: terraform-docs
+    version_args: --version
+
+# --- Segurança (DevSecOps) ------------------------------------------------
+install_security: true
+security_tools:
+  - name: trivy                  # vulnerabilidades: imagens, IaC, k8s, dependências
+    repo: aquasecurity/trivy
+    url: https://github.com/aquasecurity/trivy/releases/download/TAG/trivy_VERSION_Linux-ARCH.tar.gz
+    arch_map: {amd64: 64bit, arm64: ARM64}
+    binary_in_archive: trivy
+    version_args: --version
+  - name: gitleaks               # segredos commitados
+    repo: gitleaks/gitleaks
+    url: https://github.com/gitleaks/gitleaks/releases/download/TAG/gitleaks_VERSION_linux_ARCH.tar.gz
+    arch_map: {amd64: x64, arm64: arm64}
+    binary_in_archive: gitleaks
+    version_args: version
+  - name: hadolint               # boas práticas de Dockerfile
+    repo: hadolint/hadolint
+    url: https://github.com/hadolint/hadolint/releases/download/TAG/hadolint-linux-ARCH
+    arch_map: {amd64: x86_64, arm64: arm64}
+    archive: false
+    version_args: --version
+  - name: sops                   # segredos criptografados no git
+    repo: getsops/sops
+    url: https://github.com/getsops/sops/releases/download/TAG/sops-TAG.linux.ARCH
+    archive: false
+    version_args: --version --disable-version-check
+  - name: age                    # chaves para o sops
+    repo: FiloSottile/age
+    url: https://github.com/FiloSottile/age/releases/download/TAG/age-TAG-linux-ARCH.tar.gz
+    binary_in_archive: age/age
+    extra_binaries:
+      - {src: age/age-keygen, name: age-keygen}
+    version_args: --version
+  - name: syft                   # SBOM
+    repo: anchore/syft
+    url: https://github.com/anchore/syft/releases/download/TAG/syft_VERSION_linux_ARCH.tar.gz
+    binary_in_archive: syft
+    version_args: version
+  - name: cosign                 # assinatura de imagens
+    repo: sigstore/cosign
+    url: https://github.com/sigstore/cosign/releases/download/TAG/cosign-linux-ARCH
+    archive: false
+    version_args: version
 
 # --- CLIs de cloud (ligue as que usar) ------------------------------------
 install_aws_cli: false
-install_azure_cli: false
+install_azure_cli: false         # inclui o kubelogin (login nos clusters AKS)
 install_gcloud_cli: false
+install_doctl: false             # DigitalOcean
+cloud_tools:
+  kubelogin:
+    name: kubelogin
+    repo: Azure/kubelogin
+    url: https://github.com/Azure/kubelogin/releases/download/TAG/kubelogin-linux-ARCH.zip
+    binary_in_archive: bin/linux_ARCH/kubelogin
+    version_args: --version
+  doctl:
+    name: doctl
+    repo: digitalocean/doctl
+    url: https://github.com/digitalocean/doctl/releases/download/TAG/doctl-VERSION-linux-ARCH.tar.gz
+    binary_in_archive: doctl
+    version_args: version

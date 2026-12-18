@@ -54,12 +54,25 @@
         state: present
         update_cache: true
 
+- name: Kubelogin (login nos clusters AKS)
+  ansible.builtin.include_tasks: github_release.yml
+  vars:
+    tool: "{{ cloud_tools.kubelogin }}"
+  when: install_azure_cli
+
+# --- DigitalOcean ---------------------------------------------------------
+- name: Doctl (DigitalOcean)
+  ansible.builtin.include_tasks: github_release.yml
+  vars:
+    tool: "{{ cloud_tools.doctl }}"
+  when: install_doctl
+
 # --- Google Cloud CLI -----------------------------------------------------
 - name: Google Cloud CLI
   when: install_gcloud_cli
   become: true
   block:
-    - name: "gcloud: repositório apt do Google"
+    - name: "Google Cloud CLI: repositório apt do Google"
       ansible.builtin.deb822_repository:
         name: google-cloud-sdk
         types: deb
@@ -68,7 +81,7 @@
         components: main
         signed_by: https://packages.cloud.google.com/apt/doc/apt-key.gpg
 
-    - name: "gcloud: instala"
+    - name: "Google Cloud CLI: instala"
       ansible.builtin.apt:
         name:
           - google-cloud-cli

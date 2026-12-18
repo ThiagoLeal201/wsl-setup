@@ -1,6 +1,12 @@
 # wsl-setup
 
-Configuração padrão de máquina de desenvolvimento, em dois cenários:
+[![CI](https://github.com/ThiagoLeal201/wsl-setup/actions/workflows/ci.yml/badge.svg)](https://github.com/ThiagoLeal201/wsl-setup/actions/workflows/ci.yml)
+![Ansible](https://img.shields.io/badge/ansible-ansible--lint%20production-EE0000?logo=ansible)
+![Ubuntu 24.04 | Debian 12](https://img.shields.io/badge/testado-Ubuntu%2024.04%20%7C%20Debian%2012-E95420?logo=ubuntu)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Configuração padrão de máquina de desenvolvimento DevOps/DevSecOps (Ansible + PowerShell),
+em dois cenários:
 
 ```
 wsl-setup/
@@ -19,7 +25,10 @@ wsl-setup/
     ├── config.yml           valores padrão (versionado)
     ├── config.local.yml.example   modelo para seus valores pessoais
     ├── templates/zshrc.j2
-    └── tasks/               base, git, shell, zsh, docker, kubernetes, terraform, cloud
+    └── tasks/               base, git, shell, zsh, devtools, docker, kubernetes,
+                             terraform, security, cloud
+tests/container-test.sh      aplica linux/ num container limpo e testa (usado no CI)
+.github/workflows/ci.yml     lint + PowerShell + playbook em Ubuntu e Debian
 ```
 
 Tudo pode ser rodado de novo: cada passo pula o que já está feito.
@@ -88,13 +97,17 @@ Outras distros (Fedora, Arch...) não são suportadas: o playbook usa `apt` e re
 | Tag | Conteúdo |
 |---|---|
 | `base` | `apt upgrade`, pacotes essenciais (build-essential, curl, jq, unzip, vim...), `~/.local/bin` |
-| `git` | nome, e-mail, branch padrão, `pull.rebase`, `fetch.prune` |
-| `shell` | `files/shell-common.sh` (PATH, editor, aliases comuns) e `files/bashrc.sh` (histórico, aliases `k`, `tf`, `gs`..., autocomplete) |
-| `zsh` | zsh como shell padrão + **Oh My Zsh** + tema **Powerlevel10k** + plugins `zsh-autosuggestions`, `zsh-syntax-highlighting`, `git`, `kubectl`, `helm`, `terraform`, `docker`; fonte MesloLGS NF |
+| `git` | nome, e-mail, branch padrão, `pull.rebase`, `fetch.prune`; opcional: **commits assinados com chave SSH** (`git_ssh_signing`) |
+| `shell` | `files/shell-common.sh` (PATH, editor, aliases `ll`/`lt` com eza, `lg`, `lzd`) e `files/bashrc.sh` (histórico, aliases `k`, `tf`, `gs`..., autocomplete, fzf, direnv, mise) |
+| `zsh` | zsh como shell padrão + **Oh My Zsh** + tema **Powerlevel10k** + plugins `zsh-autosuggestions`, `zsh-syntax-highlighting`, `git`, `kubectl`, `helm`, `terraform`, `docker`, `fzf`, `direnv`, `mise`, `gh`, `kubectx`; fonte MesloLGS NF |
+| `devtools` | `fzf`, `ripgrep`, `fd`, `bat`, `tmux`, `direnv`, `pre-commit` (apt); `yq`, `eza`, `lazygit`, `lazydocker`, `gh`, `mise` (última release) |
 | `docker` | Docker Engine oficial (`docker-ce`, `buildx`, `compose`) com systemd; seu usuário no grupo `docker`. No WSL substitui o Docker Desktop |
-| `kubernetes` | `kubectl` (repo oficial), `helm` e `k9s` (última release) |
-| `terraform` | `terraform` (repo da HashiCorp) |
-| `cloud` | AWS CLI, Azure CLI e/ou gcloud, conforme ligado no `config.yml` |
+| `kubernetes` | `kubectl` (repo oficial); `helm`, `k9s`, `kubectx`/`kubens`, `stern`, `kind`, `kustomize` (última release) |
+| `terraform` | `terraform` (repo da HashiCorp); `tflint`, `terraform-docs` |
+| `security` | `trivy` (vulnerabilidades em imagens/IaC/k8s), `gitleaks` (segredos), `hadolint` (Dockerfile), `sops` + `age` (segredos criptografados), `syft` (SBOM), `cosign` (assinatura de imagens) |
+| `cloud` | AWS CLI, Azure CLI + `kubelogin`, gcloud e/ou `doctl`, conforme ligado no `config.yml` |
+
+Cada grupo liga/desliga no `config.yml` (`install_devtools`, `install_security`, `install_docker`...).
 
 ```bash
 bash bootstrap.sh --tags kubernetes   # só uma parte
@@ -109,16 +122,47 @@ bash bootstrap.sh --check --diff      # mostra o que mudaria, sem aplicar
 - Plugins em `zsh_plugins`; `zsh_update_plugins: true` atualiza Oh My Zsh, tema e plugins a cada execução.
 - Em Linux com interface gráfica, escolha a fonte **MesloLGS NF** no seu terminal (o playbook a instala).
 
+### Commits assinados (selo "Verified")
+
+Com `git_ssh_signing: true` no `config.local.yml`, o playbook cria `~/.ssh/id_ed25519` (se não
+existir) e configura o git para assinar commits e tags com ela. Depois cadastre a chave no GitHub:
+
+```bash
+gh ssh-key add ~/.ssh/id_ed25519.pub --type signing
+```
+
 ### Adicionar uma ferramenta do GitHub
 
-Inclua um item em `kubernetes_tools` no `linux/config.yml` (`TAG` e `ARCH` são substituídos):
+Inclua um item em uma das listas `*_tools` do `linux/config.yml`. A versão mais recente é
+descoberta sozinha, e a ferramenta só é baixada de novo quando sai uma versão nova:
 
 ```yaml
-  - name: kubectx
-    repo: ahmetb/kubectx
-    url: https://github.com/ahmetb/kubectx/releases/download/TAG/kubectx_TAG_linux_x86_64.tar.gz
-    binary_in_archive: kubectx
+  - name: dive
+    repo: wagoodman/dive
+    # TAG = v0.13.1, VERSION = 0.13.1, ARCH = amd64/arm64 (ou o nome do projeto, via arch_map)
+    url: https://github.com/wagoodman/dive/releases/download/TAG/dive_VERSION_linux_ARCH.tar.gz
+    binary_in_archive: dive
     version_args: --version
+```
+
+Para um binário solto (sem `.tar.gz`/`.zip`) use `archive: false`; veja os exemplos no `config.yml`.
+
+## Qualidade e CI
+
+A cada push, e toda segunda-feira (para pegar quebras de releases novas), o
+[GitHub Actions](.github/workflows/ci.yml) roda:
+
+| Job | O que verifica |
+|---|---|
+| Lint | `pre-commit` (gitleaks, shellcheck, YAML, finais de linha) e `ansible-lint` no perfil `production` |
+| PowerShell | scripts em ASCII, parse no Windows PowerShell 5.1 e `PSScriptAnalyzer` |
+| Playbook | aplica `linux/` em containers **Ubuntu 24.04** e **Debian 12**, roda **duas vezes** (a segunda tem que dar `changed=0`) e testa se cada ferramenta responde |
+
+Localmente:
+
+```bash
+pre-commit install                     # checagens a cada commit
+docker run --rm -v "$PWD:/repo:ro" ubuntu:24.04 bash /repo/tests/container-test.sh
 ```
 
 ## Backups

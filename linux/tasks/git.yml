@@ -22,3 +22,49 @@
     - { name: core.autocrlf, value: "input" }
   loop_control:
     label: "{{ item.name }}"
+
+# Assinatura de commits/tags com chave SSH (selo "Verified" no GitHub).
+- name: Assinatura de commits com SSH
+  when: git_ssh_signing
+  block:
+    - name: Cria ~/.ssh
+      ansible.builtin.file:
+        path: "{{ user_home }}/.ssh"
+        state: directory
+        mode: "0700"
+
+    - name: Gera a chave de assinatura (se não existir)
+      ansible.builtin.command:
+        cmd: ssh-keygen -t ed25519 -N "" -C "{{ git_user_email }}" -f "{{ git_signing_key }}"
+        creates: "{{ git_signing_key }}"
+
+    - name: Lê a chave pública
+      ansible.builtin.slurp:
+        src: "{{ git_signing_key }}.pub"
+      register: signing_pub
+
+    - name: Registra a chave como assinante confiável (git log --show-signature)
+      ansible.builtin.copy:
+        dest: "{{ user_home }}/.ssh/allowed_signers"
+        content: "{{ git_user_email }} {{ signing_pub.content | b64decode }}"
+        mode: "0644"
+
+    - name: Configura o git para assinar com SSH
+      community.general.git_config:
+        scope: global
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+      loop:
+        - { name: gpg.format, value: ssh }
+        - { name: user.signingkey, value: "{{ git_signing_key }}.pub" }
+        - { name: gpg.ssh.allowedSignersFile, value: "{{ user_home }}/.ssh/allowed_signers" }
+        - { name: commit.gpgsign, value: "true" }
+        - { name: tag.gpgsign, value: "true" }
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Lembrete para cadastrar a chave no GitHub
+      ansible.builtin.debug:
+        msg: >-
+          Cadastre {{ git_signing_key }}.pub no GitHub como "Signing key"
+          (Settings > SSH and GPG keys) ou: gh ssh-key add {{ git_signing_key }}.pub --type signing

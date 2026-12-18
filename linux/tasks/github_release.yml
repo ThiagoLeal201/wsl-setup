@@ -1,47 +1,84 @@
-# Instala um binário da última release de um repositório do GitHub em ~/.local/bin.
-# Espera a variável `tool` (ver kubernetes_tools no config.yml).
+# Instala binários da última release de um repositório do GitHub em ~/.local/bin.
+# Espera a variável `tool`, com:
+#   name              nome do comando instalado
+#   repo              dono/repositório no GitHub
+#   url               URL do arquivo; placeholders: TAG (ex. v1.2.3), VERSION (1.2.3), ARCH
+#   arch_map          (opcional) nome da arquitetura no projeto: {amd64: x86_64, arm64: aarch64}
+#   archive           (opcional, padrão true) false = a URL já é o binário
+#   binary_in_archive (se archive) caminho do binário dentro do pacote (aceita VERSION/ARCH)
+#   extra_binaries    (opcional) outros binários do mesmo pacote: [{src: ..., name: ...}]
+#   version_args      argumentos que imprimem a versão (para não reinstalar à toa)
 
-- name: "{{ tool.name }}: consulta a última release"
+# /releases/latest redireciona para /releases/tag/<tag>: não usa a API do GitHub,
+# então não esbarra no limite de 60 requisições/hora sem token.
+- name: "{{ tool.name }}: descobre a última versão"
   ansible.builtin.uri:
-    url: "https://api.github.com/repos/{{ tool.repo }}/releases/latest"
-    headers:
-      Accept: application/vnd.github+json
-  register: release
+    url: "https://github.com/{{ tool.repo }}/releases/latest"
+    method: HEAD
+    follow_redirects: none
+    status_code: [301, 302]
+  register: gh_latest
+  check_mode: false
+
+- name: "{{ tool.name }}: resolve versão e arquitetura"
+  ansible.builtin.set_fact:
+    gh_tag: "{{ gh_latest.location | regex_replace('^.*/releases/tag/', '') | regex_replace('%2[Ff]', '/') }}"
+    gh_arch: "{{ (tool.arch_map | default({}))[arch_deb] | default(arch_deb) }}"
+
+- name: "{{ tool.name }}: resolve número da versão"
+  ansible.builtin.set_fact:
+    gh_version: "{{ gh_tag | regex_replace('^.*/', '') | regex_replace('^v', '') }}"
 
 - name: "{{ tool.name }}: versão instalada"
   ansible.builtin.command: "{{ user_home }}/.local/bin/{{ tool.name }} {{ tool.version_args }}"
-  register: installed
+  register: gh_installed
   changed_when: false
   failed_when: false
+  check_mode: false
 
-- name: "{{ tool.name }}: instala {{ release.json.tag_name }}"
-  when: release.json.tag_name not in (installed.stdout | default(''))
+- name: "{{ tool.name }}: instala {{ gh_version }}"
+  when: gh_version not in ((gh_installed.stdout | default('')) ~ (gh_installed.stderr | default('')))
   vars:
-    tag: "{{ release.json.tag_name }}"
-    download_url: "{{ tool.url | replace('TAG', tag) | replace('ARCH', arch_deb) }}"
-    binary_path: "{{ tool.binary_in_archive | replace('ARCH', arch_deb) }}"
+    gh_url: >-
+      {{ tool.url | replace('TAG', gh_tag | replace('/', '%2F'))
+                  | replace('VERSION', gh_version) | replace('ARCH', gh_arch) }}
+    gh_binaries: "{{ [{'src': tool.binary_in_archive | default(tool.name), 'name': tool.name}] + (tool.extra_binaries | default([])) }}"
   block:
-    - name: "{{ tool.name }}: diretório temporário"
-      ansible.builtin.tempfile:
-        state: directory
-      register: tmp
-
-    - name: "{{ tool.name }}: baixa e extrai"
-      ansible.builtin.unarchive:
-        src: "{{ download_url }}"
-        dest: "{{ tmp.path }}"
-        remote_src: true
-
-    - name: "{{ tool.name }}: copia para ~/.local/bin"
-      ansible.builtin.copy:
-        src: "{{ tmp.path }}/{{ binary_path }}"
+    - name: "{{ tool.name }}: baixa o binário"
+      ansible.builtin.get_url:
+        url: "{{ gh_url }}"
         dest: "{{ user_home }}/.local/bin/{{ tool.name }}"
         mode: "0755"
-        remote_src: true
+        force: true
+      when: not (tool.archive | default(true))
 
-  always:
-    - name: "{{ tool.name }}: remove o temporário"
-      ansible.builtin.file:
-        path: "{{ tmp.path }}"
-        state: absent
-      when: tmp.path is defined
+    - name: "{{ tool.name }}: baixa e instala o pacote"
+      when: tool.archive | default(true)
+      block:
+        - name: "{{ tool.name }}: diretório temporário"
+          ansible.builtin.tempfile:
+            state: directory
+          register: gh_tmp
+
+        - name: "{{ tool.name }}: baixa e extrai"
+          ansible.builtin.unarchive:
+            src: "{{ gh_url }}"
+            dest: "{{ gh_tmp.path }}"
+            remote_src: true
+
+        - name: "{{ tool.name }}: copia para ~/.local/bin"
+          ansible.builtin.copy:
+            src: "{{ gh_tmp.path }}/{{ item.src | replace('VERSION', gh_version) | replace('ARCH', gh_arch) }}"
+            dest: "{{ user_home }}/.local/bin/{{ item.name }}"
+            mode: "0755"
+            remote_src: true
+          loop: "{{ gh_binaries }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+      always:
+        - name: "{{ tool.name }}: remove o temporário"
+          ansible.builtin.file:
+            path: "{{ gh_tmp.path }}"
+            state: absent
+          when: gh_tmp.path is defined

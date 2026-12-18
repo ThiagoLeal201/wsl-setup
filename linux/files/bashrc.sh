@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC1090,SC1091
 # Gerado pelo wsl-setup. Não edite aqui: altere files/bashrc.sh no repositório
 # e rode o playbook de novo. Personalizações locais vão no ~/.bashrc.
 
@@ -29,3 +30,9 @@ if command -v terraform >/dev/null 2>&1; then
   complete -C "$(command -v terraform)" terraform
   complete -C "$(command -v terraform)" tf
 fi
+
+# Devtools (no zsh, vêm dos plugins do Oh My Zsh)
+[ -f /usr/share/doc/fzf/examples/key-bindings.bash ] && . /usr/share/doc/fzf/examples/key-bindings.bash
+command -v direnv >/dev/null 2>&1 && eval "$(direnv hook bash)"
+command -v mise >/dev/null 2>&1 && eval "$(mise activate bash)"
+command -v gh >/dev/null 2>&1 && eval "$(gh completion -s bash)"

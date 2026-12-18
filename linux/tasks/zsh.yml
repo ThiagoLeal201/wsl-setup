@@ -74,9 +74,4 @@
         - MesloLGS NF Bold.ttf
         - MesloLGS NF Italic.ttf
         - MesloLGS NF Bold Italic.ttf
-      register: meslo
-
-    - name: Atualiza o cache de fontes
-      ansible.builtin.command: fc-cache -f
-      when: meslo is changed
-      changed_when: true
+      notify: Atualiza o cache de fontes

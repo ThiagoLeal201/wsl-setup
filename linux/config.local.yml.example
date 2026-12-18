@@ -4,5 +4,8 @@ git_user_name: "Seu Nome"
 git_user_email: "seu-email@example.com"
 
 # Exemplos:
-# install_aws_cli: true
+# git_ssh_signing: true        # commits assinados ("Verified" no GitHub)
+# install_azure_cli: true      # + kubelogin
+# install_doctl: true
+# install_security: false
 # kubernetes_version: "v1.35"

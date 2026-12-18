@@ -8,13 +8,18 @@ if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]
 fi
 {% endraw %}
 
+# ~/.local/bin antes dos plugins: mise, gh, fzf etc. são procurados ao carregar.
+typeset -U path
+path=("$HOME/.local/bin" $path)
+
 export ZSH="$HOME/.oh-my-zsh"
 ZSH_THEME="powerlevel10k/powerlevel10k"
 DISABLE_AUTO_UPDATE="true"   # atualização via Ansible (zsh_update_plugins)
 HIST_STAMPS="yyyy-mm-dd"
 
+{% set devtools_plugins = ['fzf', 'direnv', 'mise', 'gh', 'kubectx'] if install_devtools | default(false) else [] %}
 # zsh-syntax-highlighting precisa ser o último.
-plugins=({{ zsh_plugins | join(' ') }})
+plugins=({{ (zsh_plugins + devtools_plugins + ['zsh-autosuggestions', 'zsh-syntax-highlighting']) | join(' ') }})
 
 source "$ZSH/oh-my-zsh.sh"
 

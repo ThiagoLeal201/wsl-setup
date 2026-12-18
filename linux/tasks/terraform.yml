@@ -15,3 +15,10 @@
     name: terraform
     state: present
     update_cache: true
+
+- name: Instala tflint e terraform-docs via GitHub releases
+  ansible.builtin.include_tasks: github_release.yml
+  loop: "{{ terraform_tools }}"
+  loop_control:
+    loop_var: tool
+    label: "{{ tool.name }}"

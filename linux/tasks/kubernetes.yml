@@ -7,6 +7,19 @@
     suites: /
     signed_by: "https://pkgs.k8s.io/core:/stable:/{{ kubernetes_version }}/deb/Release.key"
 
+# O repositório do Google Cloud (cloud.yml) também publica um pacote kubectl, com
+# "epoch" (1:5xx) que sempre vence o oficial: sem isto, o apt upgrade troca o kubectl
+# do canal kubernetes_version pelo do Google.
+- name: Fixa o kubectl no repositório oficial (pkgs.k8s.io)
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/kubectl
+    content: |
+      Package: kubectl
+      Pin: origin packages.cloud.google.com
+      Pin-Priority: -1
+    mode: "0644"
+
 - name: Instala kubectl
   become: true
   ansible.builtin.apt:
@@ -15,7 +28,7 @@
     update_cache: true
 
 - name: Instala ferramentas via GitHub releases
-  ansible.builtin.include_tasks: "{{ playbook_dir }}/tasks/github_release.yml"
+  ansible.builtin.include_tasks: github_release.yml
   loop: "{{ kubernetes_tools }}"
   loop_control:
     loop_var: tool

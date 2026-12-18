@@ -1,0 +1,8 @@
+# Ferramentas de DevSecOps: varredura de vulnerabilidades e segredos, lint de
+# Dockerfile, segredos criptografados (sops + age), SBOM e assinatura de imagens.
+- name: Instala ferramentas de segurança via GitHub releases
+  ansible.builtin.include_tasks: github_release.yml
+  loop: "{{ security_tools }}"
+  loop_control:
+    loop_var: tool
+    label: "{{ tool.name }}"

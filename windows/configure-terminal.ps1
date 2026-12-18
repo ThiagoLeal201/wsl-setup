@@ -44,7 +44,7 @@ function Write-JsonFile([string]$Path, $Object) {
     return $true
 }
 
-function Set-Prop($Object, [string]$Name, $Value) {
+function Add-JsonProp($Object, [string]$Name, $Value) {
     $Object | Add-Member -NotePropertyName $Name -NotePropertyValue $Value -Force
 }
 
@@ -68,18 +68,18 @@ if (Test-Path $wtPath) {
     }
     if ($hasFont) { $ubuntu | Add-Member -NotePropertyName 'font' -NotePropertyValue ([pscustomobject]@{ face = $fontFace }) }
 
-    if (-not $wt.profiles) { Set-Prop $wt 'profiles' ([pscustomobject]@{ defaults = @{}; list = @() }) }
+    if (-not $wt.profiles) { Add-JsonProp $wt 'profiles' ([pscustomobject]@{ defaults = @{}; list = @() }) }
     $others = @($wt.profiles.list | Where-Object { $_ -and $_.guid -ne $guid })
     # Esconde os perfis WSL criados automaticamente (Ubuntu duplicado, docker-desktop).
     foreach ($p in $others) {
-        if ($p.source -in @('Microsoft.WSL', 'Windows.Terminal.Wsl')) { Set-Prop $p 'hidden' $true }
+        if ($p.source -in @('Microsoft.WSL', 'Windows.Terminal.Wsl')) { Add-JsonProp $p 'hidden' $true }
     }
-    Set-Prop $wt.profiles 'list' (@($ubuntu) + $others)
-    Set-Prop $wt 'defaultProfile' $guid
+    Add-JsonProp $wt.profiles 'list' (@($ubuntu) + $others)
+    Add-JsonProp $wt 'defaultProfile' $guid
 
     # Impede o gerador antigo de WSL de recriar perfis.
     $sources = @(@($wt.disabledProfileSources) + 'Windows.Terminal.Wsl' | Where-Object { $_ } | Select-Object -Unique)
-    Set-Prop $wt 'disabledProfileSources' $sources
+    Add-JsonProp $wt 'disabledProfileSources' $sources
 
     $changed = Write-JsonFile $wtPath $wt
     Write-Host ("[ok] Windows Terminal: perfil padrao 'Ubuntu' ($Distro, inicia em ~" +
@@ -103,16 +103,16 @@ if (Test-Path $vsDir) {
 
     $profiles = $vs.'terminal.integrated.profiles.windows'
     if (-not $profiles) { $profiles = New-Object psobject }
-    Set-Prop $profiles 'Ubuntu (WSL)' ([pscustomobject]@{
+    Add-JsonProp $profiles 'Ubuntu (WSL)' ([pscustomobject]@{
         path = 'C:\Windows\System32\wsl.exe'
         args = @('-d', $Distro)
         icon = 'terminal-ubuntu'
     })
-    Set-Prop $vs 'terminal.integrated.profiles.windows' $profiles
-    Set-Prop $vs 'terminal.integrated.defaultProfile.windows' 'Ubuntu (WSL)'
+    Add-JsonProp $vs 'terminal.integrated.profiles.windows' $profiles
+    Add-JsonProp $vs 'terminal.integrated.defaultProfile.windows' 'Ubuntu (WSL)'
     # No Linux, o VS Code usa o shell padrao do usuario (zsh, se o playbook trocou).
     $vs.PSObject.Properties.Remove('terminal.integrated.defaultProfile.linux')
-    if ($hasFont) { Set-Prop $vs 'terminal.integrated.fontFamily' $fontFace }
+    if ($hasFont) { Add-JsonProp $vs 'terminal.integrated.fontFamily' $fontFace }
 
     $changed = Write-JsonFile $vsPath $vs
     Write-Host ("[ok] VS Code: terminal integrado padrao = Ubuntu (WSL)" + $(if (-not $changed) { ' - sem mudancas' }))

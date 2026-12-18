@@ -1,0 +1,24 @@
+- name: Instala ferramentas de produtividade (apt)
+  become: true
+  ansible.builtin.apt:
+    name: "{{ devtools_packages }}"
+    state: present
+
+# No Debian/Ubuntu, fd e bat vêm como fdfind e batcat (conflito de nomes antigos).
+- name: Cria os comandos fd e bat
+  ansible.builtin.file:
+    src: "/usr/bin/{{ item.src }}"
+    dest: "{{ user_home }}/.local/bin/{{ item.name }}"
+    state: link
+  loop:
+    - { src: fdfind, name: fd }
+    - { src: batcat, name: bat }
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Instala ferramentas via GitHub releases
+  ansible.builtin.include_tasks: github_release.yml
+  loop: "{{ devtools_tools }}"
+  loop_control:
+    loop_var: tool
+    label: "{{ tool.name }}"
