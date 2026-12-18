@@ -1,4 +1,3 @@
-# shellcheck shell=sh
 # Gerado pelo wsl-setup: comum ao bash e ao zsh. Não edite aqui: altere
 # files/shell-common.sh no repositório e rode o playbook de novo.
 

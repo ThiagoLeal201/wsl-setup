@@ -104,7 +104,6 @@ devtools_tools:
 # Docker Engine oficial (docker-ce + buildx + compose), direto no Linux.
 # No WSL substitui o Docker Desktop: não use os dois ao mesmo tempo.
 install_docker: true
-docker_manage_service: true      # false em containers sem systemd (CI)
 
 # --- Kubernetes -----------------------------------------------------------
 install_kubernetes: true

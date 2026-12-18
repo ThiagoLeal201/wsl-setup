@@ -44,12 +44,5 @@ if ! ansible_ok; then
   pipx install --include-deps --force ansible
 fi
 
-# Sudo sem senha (ex.: CI): não pergunta. `-k` ignora a senha em cache, então só
-# passa se a regra for realmente NOPASSWD.
-become_args=(--ask-become-pass)
-if sudo -k -n true 2>/dev/null; then
-  become_args=()
-fi
-
 read -r -a extra_playbooks <<< "${EXTRA_PLAYBOOKS:-}"
-exec ansible-playbook playbook.yml "${extra_playbooks[@]}" "${become_args[@]}" "$@"
+exec ansible-playbook playbook.yml "${extra_playbooks[@]}" --ask-become-pass "$@"

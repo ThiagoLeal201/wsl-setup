@@ -1,4 +1,3 @@
-# shellcheck shell=bash disable=SC1090,SC1091
 # Gerado pelo wsl-setup. Não edite aqui: altere files/bashrc.sh no repositório
 # e rode o playbook de novo. Personalizações locais vão no ~/.bashrc.
 

@@ -46,7 +46,6 @@
   loop:
     - containerd
     - docker
-  when: docker_manage_service
 
 - name: Usuário no grupo docker (usar docker sem sudo)
   become: true

@@ -1,10 +1,5 @@
 # wsl-setup
 
-[![CI](https://github.com/ThiagoLeal201/wsl-setup/actions/workflows/ci.yml/badge.svg)](https://github.com/ThiagoLeal201/wsl-setup/actions/workflows/ci.yml)
-![Ansible](https://img.shields.io/badge/ansible-ansible--lint%20production-EE0000?logo=ansible)
-![Ubuntu 24.04 | Debian 12](https://img.shields.io/badge/testado-Ubuntu%2024.04%20%7C%20Debian%2012-E95420?logo=ubuntu)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-
 Configuração padrão de máquina de desenvolvimento DevOps/DevSecOps (Ansible + PowerShell),
 em dois cenários:
 
@@ -27,8 +22,6 @@ wsl-setup/
     ├── templates/zshrc.j2
     └── tasks/               base, git, shell, zsh, devtools, docker, kubernetes,
                              terraform, security, cloud
-tests/container-test.sh      aplica linux/ num container limpo e testa (usado no CI)
-.github/workflows/ci.yml     lint + PowerShell + playbook em Ubuntu e Debian
 ```
 
 Tudo pode ser rodado de novo: cada passo pula o que já está feito.
@@ -147,23 +140,6 @@ descoberta sozinha, e a ferramenta só é baixada de novo quando sai uma versão
 
 Para um binário solto (sem `.tar.gz`/`.zip`) use `archive: false`; veja os exemplos no `config.yml`.
 
-## Qualidade e CI
-
-A cada push, e toda segunda-feira (para pegar quebras de releases novas), o
-[GitHub Actions](.github/workflows/ci.yml) roda:
-
-| Job | O que verifica |
-|---|---|
-| Lint | `pre-commit` (gitleaks, shellcheck, YAML, finais de linha) e `ansible-lint` no perfil `production` |
-| PowerShell | scripts em ASCII, parse no Windows PowerShell 5.1 e `PSScriptAnalyzer` |
-| Playbook | aplica `linux/` em containers **Ubuntu 24.04** e **Debian 12**, roda **duas vezes** (a segunda tem que dar `changed=0`) e testa se cada ferramenta responde |
-
-Localmente:
-
-```bash
-pre-commit install                     # checagens a cada commit
-docker run --rm -v "$PWD:/repo:ro" ubuntu:24.04 bash /repo/tests/container-test.sh
-```
 
 ## Backups
 
