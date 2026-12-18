@@ -39,7 +39,7 @@ Invoke-Step 'Terminal padrao' {
 }
 
 Invoke-Step 'Repositorio no Linux' {
-    $repoRoot  = (Resolve-Path (Join-Path $PSScriptRoot '..')).ProviderPath
+    $repoRoot  = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')).TrimEnd('\')
     $linuxUser = (wsl.exe -d $Distro -- whoami | Out-String).Trim()
     $target    = "/home/$linuxUser/$LinuxRepoDir"
 
