@@ -2,6 +2,7 @@
 #   - Windows Terminal: perfil "Ubuntu" como padrao, abrindo no ~ do Linux
 #   - Windows Terminal como aplicativo de terminal padrao do Windows
 #   - VS Code: terminal integrado padrao = Ubuntu (WSL)
+#   - Fonte MesloLGS NF nos dois (se instalada pelo install-fonts.ps1)
 #   - Atalho "VS Code (Ubuntu)" no Menu Iniciar, abrindo o VS Code direto no WSL
 #
 # Uso (PowerShell, sem admin; normalmente chamado pelo setup.ps1):
@@ -47,6 +48,11 @@ function Set-Prop($Object, [string]$Name, $Value) {
     $Object | Add-Member -NotePropertyName $Name -NotePropertyValue $Value -Force
 }
 
+# Fonte com icones para o prompt do zsh (Powerlevel10k), se o install-fonts.ps1 ja instalou.
+$fontFace = 'MesloLGS NF'
+$hasFont = (Test-Path (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts\MesloLGS NF Regular.ttf')) -or
+           (Test-Path (Join-Path $env:WINDIR 'Fonts\MesloLGS NF Regular.ttf'))
+
 # --- Windows Terminal --------------------------------------------------------
 $wtPath = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json'
 if (Test-Path $wtPath) {
@@ -60,6 +66,7 @@ if (Test-Path $wtPath) {
         icon        = 'ms-appx:///ProfileIcons/{9acb9455-ca41-5af7-950f-6bca1bc9722f}.png'
         hidden      = $false
     }
+    if ($hasFont) { $ubuntu | Add-Member -NotePropertyName 'font' -NotePropertyValue ([pscustomobject]@{ face = $fontFace }) }
 
     if (-not $wt.profiles) { Set-Prop $wt 'profiles' ([pscustomobject]@{ defaults = @{}; list = @() }) }
     $others = @($wt.profiles.list | Where-Object { $_ -and $_.guid -ne $guid })
@@ -75,7 +82,8 @@ if (Test-Path $wtPath) {
     Set-Prop $wt 'disabledProfileSources' $sources
 
     $changed = Write-JsonFile $wtPath $wt
-    Write-Host ("[ok] Windows Terminal: perfil padrao 'Ubuntu' ($Distro, inicia em ~)" + $(if (-not $changed) { ' - sem mudancas' }))
+    Write-Host ("[ok] Windows Terminal: perfil padrao 'Ubuntu' ($Distro, inicia em ~" +
+        $(if ($hasFont) { ", fonte $fontFace" }) + ")" + $(if (-not $changed) { ' - sem mudancas' }))
 } else {
     Write-Host "[--] Windows Terminal nao encontrado; pulando."
 }
@@ -102,7 +110,9 @@ if (Test-Path $vsDir) {
     })
     Set-Prop $vs 'terminal.integrated.profiles.windows' $profiles
     Set-Prop $vs 'terminal.integrated.defaultProfile.windows' 'Ubuntu (WSL)'
-    Set-Prop $vs 'terminal.integrated.defaultProfile.linux' 'bash'
+    # No Linux, o VS Code usa o shell padrao do usuario (zsh, se o playbook trocou).
+    $vs.PSObject.Properties.Remove('terminal.integrated.defaultProfile.linux')
+    if ($hasFont) { Set-Prop $vs 'terminal.integrated.fontFamily' $fontFace }
 
     $changed = Write-JsonFile $vsPath $vs
     Write-Host ("[ok] VS Code: terminal integrado padrao = Ubuntu (WSL)" + $(if (-not $changed) { ' - sem mudancas' }))

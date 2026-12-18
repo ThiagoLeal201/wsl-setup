@@ -4,11 +4,14 @@
     state: directory
     mode: "0755"
 
-- name: Copia o bashrc padrão
+- name: Copia a configuração comum (bash/zsh) e o bashrc padrão
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/files/bashrc.sh"
-    dest: "{{ user_home }}/.config/wsl-setup/bashrc.sh"
+    src: "{{ playbook_dir }}/files/{{ item }}"
+    dest: "{{ user_home }}/.config/wsl-setup/{{ item }}"
     mode: "0644"
+  loop:
+    - shell-common.sh
+    - bashrc.sh
 
 - name: Carrega o bashrc padrão no ~/.bashrc
   ansible.builtin.blockinfile:

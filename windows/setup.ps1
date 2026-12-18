@@ -1,5 +1,6 @@
 # Configuracao completa do lado Windows, em ordem:
 #   1. install-apps.ps1        Windows Terminal, VS Code (+ extensao WSL), Git
+#      install-fonts.ps1       fonte MesloLGS NF (icones do prompt zsh/Powerlevel10k)
 #   2. install-wsl.ps1         WSL 2 + Ubuntu + usuario Linux
 #   3. configure-terminal.ps1  Linux como terminal padrao (Windows Terminal e VS Code)
 #   4. Copia este repositorio para ~/wsl-setup dentro do Linux (se ainda nao estiver la)
@@ -31,6 +32,10 @@ function Invoke-Step([string]$Title, [scriptblock]$Body) {
 
 Invoke-Step 'Programas' {
     & (Join-Path $PSScriptRoot 'install-apps.ps1')
+}
+
+Invoke-Step 'Fonte do terminal' {
+    & (Join-Path $PSScriptRoot 'install-fonts.ps1')
 }
 
 Invoke-Step 'WSL e Ubuntu' {

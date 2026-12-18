@@ -1,0 +1,82 @@
+# Zsh + Oh My Zsh + Powerlevel10k + plugins de autosugestão e syntax highlighting.
+# Não usa o instalador do Oh My Zsh (ele troca o shell e sobrescreve o .zshrc por conta própria).
+
+- name: Instala zsh
+  become: true
+  ansible.builtin.apt:
+    name:
+      - zsh
+      - fontconfig
+    state: present
+
+- name: Oh My Zsh
+  ansible.builtin.git:
+    repo: https://github.com/ohmyzsh/ohmyzsh.git
+    dest: "{{ user_home }}/.oh-my-zsh"
+    depth: 1
+    update: "{{ zsh_update_plugins }}"
+
+- name: Tema Powerlevel10k e plugins
+  ansible.builtin.git:
+    repo: "{{ item.repo }}"
+    dest: "{{ user_home }}/.oh-my-zsh/custom/{{ item.dest }}"
+    depth: 1
+    update: "{{ zsh_update_plugins }}"
+  loop:
+    - { repo: https://github.com/romkatv/powerlevel10k.git, dest: themes/powerlevel10k }
+    - { repo: https://github.com/zsh-users/zsh-autosuggestions.git, dest: plugins/zsh-autosuggestions }
+    - { repo: https://github.com/zsh-users/zsh-syntax-highlighting.git, dest: plugins/zsh-syntax-highlighting }
+  loop_control:
+    label: "{{ item.dest }}"
+
+# Estilo pronto do Powerlevel10k (sem o assistente interativo). Só cria se não existir:
+# depois de `p10k configure`, sua escolha é mantida.
+- name: Configuração do Powerlevel10k (estilo {{ p10k_style }})
+  ansible.builtin.copy:
+    src: "{{ user_home }}/.oh-my-zsh/custom/themes/powerlevel10k/config/p10k-{{ p10k_style }}.zsh"
+    dest: "{{ user_home }}/.p10k.zsh"
+    remote_src: true
+    force: false
+    mode: "0644"
+
+- name: Cria o ~/.zshrc (backup do anterior, se diferente)
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/templates/zshrc.j2"
+    dest: "{{ user_home }}/.zshrc"
+    mode: "0644"
+    backup: true
+
+- name: Zsh como shell padrão
+  become: true
+  ansible.builtin.user:
+    name: "{{ ansible_user_id }}"
+    shell: /usr/bin/zsh
+  when: zsh_default_shell
+
+# Fonte recomendada pelo Powerlevel10k, para terminais gráficos do próprio Linux.
+# (No WSL quem desenha é o Windows: a fonte é instalada lá pelo windows/install-fonts.ps1.)
+- name: Fonte MesloLGS NF
+  when: install_nerd_font
+  block:
+    - name: Cria ~/.local/share/fonts/MesloLGS
+      ansible.builtin.file:
+        path: "{{ user_home }}/.local/share/fonts/MesloLGS"
+        state: directory
+        mode: "0755"
+
+    - name: Baixa a MesloLGS NF
+      ansible.builtin.get_url:
+        url: "https://github.com/romkatv/powerlevel10k-media/raw/master/{{ item | urlencode }}"
+        dest: "{{ user_home }}/.local/share/fonts/MesloLGS/{{ item }}"
+        mode: "0644"
+      loop:
+        - MesloLGS NF Regular.ttf
+        - MesloLGS NF Bold.ttf
+        - MesloLGS NF Italic.ttf
+        - MesloLGS NF Bold Italic.ttf
+      register: meslo
+
+    - name: Atualiza o cache de fontes
+      ansible.builtin.command: fc-cache -f
+      when: meslo is changed
+      changed_when: true

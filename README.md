@@ -7,6 +7,7 @@ wsl-setup/
 ├── windows/                 Caso 1: Windows + WSL
 │   ├── setup.ps1            roda tudo em ordem (etapas abaixo)
 │   ├── install-apps.ps1     Windows Terminal, VS Code + extensão WSL, Git (winget)
+│   ├── install-fonts.ps1    fonte MesloLGS NF (ícones do prompt zsh)
 │   ├── install-wsl.ps1      WSL 2 + Ubuntu + usuário Linux
 │   ├── configure-terminal.ps1  Linux como terminal padrão + atalho "VS Code (Ubuntu)"
 │   └── wsl/                 extras do Linux que só fazem sentido no WSL
@@ -17,7 +18,8 @@ wsl-setup/
     ├── bootstrap.sh
     ├── config.yml           valores padrão (versionado)
     ├── config.local.yml.example   modelo para seus valores pessoais
-    └── tasks/               base, git, shell, kubernetes, terraform, cloud
+    ├── templates/zshrc.j2
+    └── tasks/               base, git, shell, zsh, kubernetes, terraform, cloud
 ```
 
 Tudo pode ser rodado de novo: cada passo pula o que já está feito.
@@ -42,8 +44,9 @@ e cada máquina guarda só os próprios dados.
    | Etapa | O que faz |
    |---|---|
    | 1. `install-apps.ps1` | Windows Terminal, VS Code + extensão WSL e Git for Windows (via winget) |
+   | `install-fonts.ps1` | Fonte **MesloLGS NF** (ícones do prompt Powerlevel10k), só para o seu usuário |
    | 2. `install-wsl.ps1` | WSL 2 e Ubuntu 24.04; pede para você criar **usuário e senha** do Linux |
-   | 3. `configure-terminal.ps1` | Linux como terminal padrão (Windows Terminal e VS Code) e atalho **VS Code (Ubuntu)** |
+   | 3. `configure-terminal.ps1` | Linux como terminal padrão (Windows Terminal e VS Code, com a fonte MesloLGS NF) e atalho **VS Code (Ubuntu)** |
    | 4. Cópia do repositório | Copia o repositório para `~/wsl-setup` no Linux (mantendo o remote do git) |
    | 5. Config local | Cria `linux/config.local.yml` com nome/e-mail do git do Windows (se não existir) |
    | 6. `wsl/bootstrap.sh` | Configura o Linux: `linux/` + extras do WSL; pede a **senha do sudo** |
@@ -86,7 +89,8 @@ Outras distros (Fedora, Arch...) não são suportadas: o playbook usa `apt` e re
 |---|---|
 | `base` | `apt upgrade`, pacotes essenciais (build-essential, curl, jq, unzip, vim...), `~/.local/bin` |
 | `git` | nome, e-mail, branch padrão, `pull.rebase`, `fetch.prune` |
-| `shell` | `files/bashrc.sh`: PATH, histórico, aliases (`k`, `tf`, `ll`, `gs`...) e autocomplete |
+| `shell` | `files/shell-common.sh` (PATH, editor, aliases comuns) e `files/bashrc.sh` (histórico, aliases `k`, `tf`, `gs`..., autocomplete) |
+| `zsh` | zsh como shell padrão + **Oh My Zsh** + tema **Powerlevel10k** + plugins `zsh-autosuggestions`, `zsh-syntax-highlighting`, `git`, `kubectl`, `helm`, `terraform`, `docker`; fonte MesloLGS NF |
 | `kubernetes` | `kubectl` (repo oficial), `helm` e `k9s` (última release) |
 | `terraform` | `terraform` (repo da HashiCorp) |
 | `cloud` | AWS CLI, Azure CLI e/ou gcloud, conforme ligado no `config.yml` |
@@ -95,6 +99,14 @@ Outras distros (Fedora, Arch...) não são suportadas: o playbook usa `apt` e re
 bash bootstrap.sh --tags kubernetes   # só uma parte
 bash bootstrap.sh --check --diff      # mostra o que mudaria, sem aplicar
 ```
+
+### Zsh e Powerlevel10k
+
+- O prompt começa com o estilo `p10k_style` do `config.yml` (`lean`, `classic`, `rainbow` ou `pure`).
+  Para escolher outro visual: `p10k configure`. O playbook não sobrescreve o `~/.p10k.zsh` depois disso.
+- O `~/.zshrc` é gerado pelo playbook (com backup do anterior). Personalizações vão no `~/.zshrc.local`.
+- Plugins em `zsh_plugins`; `zsh_update_plugins: true` atualiza Oh My Zsh, tema e plugins a cada execução.
+- Em Linux com interface gráfica, escolha a fonte **MesloLGS NF** no seu terminal (o playbook a instala).
 
 ### Adicionar uma ferramenta do GitHub
 

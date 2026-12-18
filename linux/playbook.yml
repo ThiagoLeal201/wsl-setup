@@ -42,6 +42,11 @@
       ansible.builtin.import_tasks: tasks/shell.yml
       tags: [shell]
 
+    - name: Zsh
+      ansible.builtin.import_tasks: tasks/zsh.yml
+      when: install_zsh
+      tags: [zsh]
+
     - name: Kubernetes
       ansible.builtin.import_tasks: tasks/kubernetes.yml
       when: install_kubernetes

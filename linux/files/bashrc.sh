@@ -1,12 +1,7 @@
 # Gerado pelo wsl-setup. Não edite aqui: altere files/bashrc.sh no repositório
 # e rode o playbook de novo. Personalizações locais vão no ~/.bashrc.
 
-case ":$PATH:" in
-  *":$HOME/.local/bin:"*) ;;
-  *) export PATH="$HOME/.local/bin:$PATH" ;;
-esac
-
-export EDITOR=vim
+[ -f "$HOME/.config/wsl-setup/shell-common.sh" ] && . "$HOME/.config/wsl-setup/shell-common.sh"
 
 # Histórico
 HISTSIZE=50000
@@ -14,9 +9,7 @@ HISTFILESIZE=100000
 HISTCONTROL=ignoreboth:erasedups
 shopt -s histappend
 
-# Aliases gerais
-alias ll='ls -alF'
-alias la='ls -A'
+# Aliases (no zsh, os equivalentes vêm dos plugins do Oh My Zsh)
 alias ..='cd ..'
 alias ...='cd ../..'
 alias gs='git status'
