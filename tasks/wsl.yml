@@ -1,0 +1,18 @@
+# /etc/wsl.conf: systemd, usuário padrão e integração com o Windows
+# (necessária para `code .`, `explorer.exe .` etc. funcionarem no terminal Linux).
+- name: Configura /etc/wsl.conf
+  become: true
+  community.general.ini_file:
+    path: /etc/wsl.conf
+    section: "{{ item.section }}"
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    mode: "0644"
+  loop:
+    - { section: boot, option: systemd, value: "true" }
+    - { section: user, option: default, value: "{{ ansible_user_id }}" }
+    - { section: interop, option: enabled, value: "true" }
+    - { section: interop, option: appendWindowsPath, value: "true" }
+  loop_control:
+    label: "[{{ item.section }}] {{ item.option }}"
+  notify: Aviso para reiniciar o WSL

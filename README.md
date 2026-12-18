@@ -7,6 +7,7 @@ Configuração padrão do usuário Linux no WSL (Ubuntu), via Ansible rodando em
 | Grupo (tag) | Conteúdo |
 |---|---|
 | `base` | `apt upgrade`, pacotes essenciais (build-essential, curl, jq, unzip, vim...), `~/.local/bin` |
+| `wsl` | `/etc/wsl.conf`: systemd, usuário padrão, integração com o Windows (`code .`, `explorer.exe .`) |
 | `git` | nome, e-mail, branch padrão, `pull.rebase`, e login compartilhado com o Windows (Git Credential Manager) |
 | `shell` | `files/bashrc.sh`: PATH, histórico, aliases (`k`, `tf`, `ll`, `gs`...) e autocomplete |
 | `kubernetes` | `kubectl` (repo oficial), `helm` e `k9s` (última release), `~/.kube/config` ligado ao do Windows |
@@ -31,6 +32,21 @@ Pode rodar quantas vezes quiser: só aplica o que mudou.
 bash bootstrap.sh --tags kubernetes   # só uma parte
 bash bootstrap.sh --check --diff      # mostra o que mudaria, sem aplicar
 ```
+
+## Lado Windows: Linux como terminal padrão
+
+`windows/configure-terminal.ps1` (roda no PowerShell, sem admin, pode repetir):
+
+- Windows Terminal: perfil **Ubuntu** como padrão, abrindo no `~` do Linux; perfis WSL duplicados ficam ocultos
+- Windows Terminal como aplicativo de terminal padrão do Windows
+- VS Code: terminal integrado padrão = Ubuntu (WSL)
+- Atalho **VS Code (Ubuntu)** no Menu Iniciar, que abre o VS Code já conectado ao WSL
+
+```powershell
+powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu-24.04\home\$env:USERNAME\wsl-setup\windows\configure-terminal.ps1
+```
+
+Antes de alterar, ele salva uma cópia de cada `settings.json` como `settings.json.bak-<data>`.
 
 ## Adicionar uma ferramenta do GitHub
 

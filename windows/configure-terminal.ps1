@@ -1,0 +1,121 @@
+# Deixa o Linux (WSL) como terminal padrao no Windows.
+#   - Windows Terminal: perfil "Ubuntu" como padrao, abrindo no ~ do Linux
+#   - Windows Terminal como aplicativo de terminal padrao do Windows
+#   - VS Code: terminal integrado padrao = Ubuntu (WSL)
+#   - Atalho "VS Code (Ubuntu)" no Menu Iniciar, abrindo o VS Code direto no WSL
+#
+# Uso (PowerShell, sem admin):
+#   powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu-24.04\home\<usuario>\wsl-setup\windows\configure-terminal.ps1
+#
+# Pode rodar de novo quando quiser. Faz backup (.bak-<data>) antes de alterar cada settings.json.
+# Arquivo mantido em ASCII de proposito: o PowerShell 5.1 le .ps1 sem BOM como ANSI.
+
+param(
+    [string]$Distro = 'Ubuntu-24.04',
+    [string]$LinuxUser
+)
+
+$ErrorActionPreference = 'Stop'
+$utf8NoBom = New-Object System.Text.UTF8Encoding $false
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+
+if (-not $LinuxUser) {
+    $LinuxUser = (wsl.exe -d $Distro -- whoami | Out-String).Trim()
+}
+
+function Read-JsonFile([string]$Path) {
+    if (-not (Test-Path $Path)) { return New-Object psobject }
+    $raw = Get-Content $Path -Raw -Encoding UTF8
+    if (-not $raw.Trim()) { return New-Object psobject }
+    try { return $raw | ConvertFrom-Json }
+    catch { throw "Nao consegui ler $Path como JSON (tem comentarios?). Ajuste manualmente. $_" }
+}
+
+function Write-JsonFile([string]$Path, $Object) {
+    if (Test-Path $Path) { Copy-Item $Path "$Path.bak-$stamp" }
+    [IO.File]::WriteAllText($Path, ($Object | ConvertTo-Json -Depth 32), $utf8NoBom)
+}
+
+function Set-Prop($Object, [string]$Name, $Value) {
+    $Object | Add-Member -NotePropertyName $Name -NotePropertyValue $Value -Force
+}
+
+# --- Windows Terminal --------------------------------------------------------
+$wtPath = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json'
+if (Test-Path $wtPath) {
+    $wt = Read-JsonFile $wtPath
+    $guid = '{8f1b2c4e-6a2d-4c7e-9b1a-3d5e7f9a1c2b}'
+
+    $ubuntu = [pscustomobject]@{
+        guid        = $guid
+        name        = 'Ubuntu'
+        commandline = "wsl.exe -d $Distro --cd ~"
+        icon        = 'ms-appx:///ProfileIcons/{9acb9455-ca41-5af7-950f-6bca1bc9722f}.png'
+        hidden      = $false
+    }
+
+    if (-not $wt.profiles) { Set-Prop $wt 'profiles' ([pscustomobject]@{ defaults = @{}; list = @() }) }
+    $others = @($wt.profiles.list | Where-Object { $_ -and $_.guid -ne $guid })
+    # Esconde os perfis WSL criados automaticamente (Ubuntu duplicado, docker-desktop).
+    foreach ($p in $others) {
+        if ($p.source -in @('Microsoft.WSL', 'Windows.Terminal.Wsl')) { Set-Prop $p 'hidden' $true }
+    }
+    Set-Prop $wt.profiles 'list' (@($ubuntu) + $others)
+    Set-Prop $wt 'defaultProfile' $guid
+
+    # Impede o gerador antigo de WSL de recriar perfis.
+    $sources = @(@($wt.disabledProfileSources) + 'Windows.Terminal.Wsl' | Where-Object { $_ } | Select-Object -Unique)
+    Set-Prop $wt 'disabledProfileSources' $sources
+
+    Write-JsonFile $wtPath $wt
+    Write-Host "[ok] Windows Terminal: perfil padrao 'Ubuntu' ($Distro, inicia em ~)"
+} else {
+    Write-Host "[--] Windows Terminal nao encontrado; pulando."
+}
+
+# Windows Terminal como terminal padrao do Windows (em vez de "deixar o Windows decidir").
+$consoleKey = 'HKCU:\Console\%%Startup'
+if (-not (Test-Path $consoleKey)) { New-Item -Path $consoleKey | Out-Null }
+Set-ItemProperty -Path $consoleKey -Name 'DelegationConsole'  -Value '{2EACA947-7F5F-4CFA-BA87-8F7FBEEFBE69}'
+Set-ItemProperty -Path $consoleKey -Name 'DelegationTerminal' -Value '{E12CFF52-A866-4C77-9A90-F570A7AA2C6B}'
+Write-Host "[ok] Windows Terminal definido como aplicativo de terminal padrao"
+
+# --- VS Code -----------------------------------------------------------------
+$vsDir  = Join-Path $env:APPDATA 'Code\User'
+$vsPath = Join-Path $vsDir 'settings.json'
+if (Test-Path $vsDir) {
+    $vs = Read-JsonFile $vsPath
+
+    $profiles = $vs.'terminal.integrated.profiles.windows'
+    if (-not $profiles) { $profiles = New-Object psobject }
+    Set-Prop $profiles 'Ubuntu (WSL)' ([pscustomobject]@{
+        path = 'C:\Windows\System32\wsl.exe'
+        args = @('-d', $Distro)
+        icon = 'terminal-ubuntu'
+    })
+    Set-Prop $vs 'terminal.integrated.profiles.windows' $profiles
+    Set-Prop $vs 'terminal.integrated.defaultProfile.windows' 'Ubuntu (WSL)'
+    Set-Prop $vs 'terminal.integrated.defaultProfile.linux' 'bash'
+
+    Write-JsonFile $vsPath $vs
+    Write-Host "[ok] VS Code: terminal integrado padrao = Ubuntu (WSL)"
+} else {
+    Write-Host "[--] VS Code nao encontrado; pulando."
+}
+
+# Atalho no Menu Iniciar que abre o VS Code direto no Linux.
+$codeExe = Join-Path $env:LOCALAPPDATA 'Programs\Microsoft VS Code\Code.exe'
+if (Test-Path $codeExe) {
+    $shell = New-Object -ComObject WScript.Shell
+    $lnkPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'VS Code (Ubuntu).lnk'
+    $lnk = $shell.CreateShortcut($lnkPath)
+    $lnk.TargetPath   = $codeExe
+    $lnk.Arguments    = "--folder-uri vscode-remote://wsl+$Distro/home/$LinuxUser"
+    $lnk.IconLocation = "$codeExe,0"
+    $lnk.Description  = "VS Code conectado ao $Distro"
+    $lnk.Save()
+    Write-Host "[ok] Atalho 'VS Code (Ubuntu)' criado no Menu Iniciar"
+}
+
+Write-Host ""
+Write-Host "Feche e abra o Windows Terminal e o VS Code para aplicar."
