@@ -1,0 +1,77 @@
+# --- AWS CLI v2 -----------------------------------------------------------
+- name: AWS CLI
+  when: install_aws_cli
+  block:
+    - name: "AWS CLI: verifica instalação"
+      ansible.builtin.stat:
+        path: /usr/local/bin/aws
+      register: aws_bin
+
+    - name: "AWS CLI: instala"
+      when: not aws_bin.stat.exists
+      block:
+        - name: "AWS CLI: diretório temporário"
+          ansible.builtin.tempfile:
+            state: directory
+          register: aws_tmp
+
+        - name: "AWS CLI: baixa e extrai"
+          ansible.builtin.unarchive:
+            src: "https://awscli.amazonaws.com/awscli-exe-linux-{{ ansible_architecture }}.zip"
+            dest: "{{ aws_tmp.path }}"
+            remote_src: true
+
+        - name: "AWS CLI: executa o instalador"
+          become: true
+          ansible.builtin.command: "{{ aws_tmp.path }}/aws/install --update"
+          changed_when: true
+
+      always:
+        - name: "AWS CLI: remove o temporário"
+          ansible.builtin.file:
+            path: "{{ aws_tmp.path }}"
+            state: absent
+          when: aws_tmp.path is defined
+
+# --- Azure CLI ------------------------------------------------------------
+- name: Azure CLI
+  when: install_azure_cli
+  become: true
+  block:
+    - name: "Azure CLI: repositório apt da Microsoft"
+      ansible.builtin.deb822_repository:
+        name: azure-cli
+        types: deb
+        uris: https://packages.microsoft.com/repos/azure-cli/
+        suites: "{{ ansible_distribution_release }}"
+        components: main
+        architectures: "{{ arch_deb }}"
+        signed_by: https://packages.microsoft.com/keys/microsoft.asc
+
+    - name: "Azure CLI: instala"
+      ansible.builtin.apt:
+        name: azure-cli
+        state: present
+        update_cache: true
+
+# --- Google Cloud CLI -----------------------------------------------------
+- name: Google Cloud CLI
+  when: install_gcloud_cli
+  become: true
+  block:
+    - name: "gcloud: repositório apt do Google"
+      ansible.builtin.deb822_repository:
+        name: google-cloud-sdk
+        types: deb
+        uris: https://packages.cloud.google.com/apt
+        suites: cloud-sdk
+        components: main
+        signed_by: https://packages.cloud.google.com/apt/doc/apt-key.gpg
+
+    - name: "gcloud: instala"
+      ansible.builtin.apt:
+        name:
+          - google-cloud-cli
+          - google-cloud-cli-gke-gcloud-auth-plugin
+        state: present
+        update_cache: true

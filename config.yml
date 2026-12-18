@@ -1,0 +1,58 @@
+# Configuração padrão do usuário Linux (WSL).
+# Ajuste os valores e rode ./bootstrap.sh (ou: bash bootstrap.sh).
+
+# --- Git ------------------------------------------------------------------
+git_user_name: ""          # obrigatório
+git_user_email: ""          # obrigatório
+git_default_branch: main
+
+# Usuário do Windows (para achar C:\Users\<usuario> em /mnt/c).
+windows_user: ""
+
+# --- Pacotes base (apt) ---------------------------------------------------
+base_packages:
+  - build-essential
+  - ca-certificates
+  - curl
+  - wget
+  - git
+  - gnupg
+  - unzip
+  - zip
+  - jq
+  - tree
+  - htop
+  - vim
+  - bash-completion
+  - dnsutils
+  - iputils-ping
+
+# --- Kubernetes -----------------------------------------------------------
+install_kubernetes: true
+# Canal minor do repositório oficial pkgs.k8s.io (atualize quando quiser subir).
+kubernetes_version: "v1.35"
+# Cria ~/.kube/config como link para C:\Users\<windows_user>\.kube\config,
+# se esse arquivo existir (mesmos clusters no Windows e no Linux).
+kubeconfig_link_windows: true
+
+# Ferramentas instaladas a partir da última release do GitHub em ~/.local/bin.
+# TAG = tag da release (ex.: v4.0.1), ARCH = amd64/arm64.
+kubernetes_tools:
+  - name: helm
+    repo: helm/helm
+    url: https://get.helm.sh/helm-TAG-linux-ARCH.tar.gz
+    binary_in_archive: linux-ARCH/helm
+    version_args: version --short
+  - name: k9s
+    repo: derailed/k9s
+    url: https://github.com/derailed/k9s/releases/download/TAG/k9s_Linux_ARCH.tar.gz
+    binary_in_archive: k9s
+    version_args: version --short
+
+# --- Terraform ------------------------------------------------------------
+install_terraform: true
+
+# --- CLIs de cloud (ligue as que usar) ------------------------------------
+install_aws_cli: false
+install_azure_cli: false
+install_gcloud_cli: false

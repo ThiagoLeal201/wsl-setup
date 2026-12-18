@@ -1,0 +1,46 @@
+- name: Configuração padrão do usuário Linux (WSL)
+  hosts: localhost
+  connection: local
+  gather_facts: true
+
+  vars_files:
+    - config.yml
+
+  vars:
+    user_home: "{{ ansible_env.HOME }}"
+    windows_home: "/mnt/c/Users/{{ windows_user }}"
+    arch_deb: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_architecture] }}"
+
+  pre_tasks:
+    - name: Garante que está rodando como usuário comum
+      ansible.builtin.assert:
+        that: ansible_user_id != 'root'
+        fail_msg: "Rode como seu usuário (o sudo é pedido pelo --ask-become-pass), não como root."
+        quiet: true
+
+  tasks:
+    - name: Base
+      ansible.builtin.import_tasks: tasks/base.yml
+      tags: [base]
+
+    - name: Git
+      ansible.builtin.import_tasks: tasks/git.yml
+      tags: [git]
+
+    - name: Shell
+      ansible.builtin.import_tasks: tasks/shell.yml
+      tags: [shell]
+
+    - name: Kubernetes
+      ansible.builtin.import_tasks: tasks/kubernetes.yml
+      when: install_kubernetes
+      tags: [kubernetes]
+
+    - name: Terraform
+      ansible.builtin.import_tasks: tasks/terraform.yml
+      when: install_terraform
+      tags: [terraform]
+
+    - name: Cloud
+      ansible.builtin.import_tasks: tasks/cloud.yml
+      tags: [cloud]

@@ -1,0 +1,2 @@
+# Scripts e YAML sempre com LF, mesmo se o repositório for mexido pelo Windows.
+* text=auto eol=lf

@@ -1,0 +1,18 @@
+- name: Cria ~/.config/wsl-setup
+  ansible.builtin.file:
+    path: "{{ user_home }}/.config/wsl-setup"
+    state: directory
+    mode: "0755"
+
+- name: Copia o bashrc padrão
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/files/bashrc.sh"
+    dest: "{{ user_home }}/.config/wsl-setup/bashrc.sh"
+    mode: "0644"
+
+- name: Carrega o bashrc padrão no ~/.bashrc
+  ansible.builtin.blockinfile:
+    path: "{{ user_home }}/.bashrc"
+    marker: "# {mark} wsl-setup (gerenciado pelo Ansible)"
+    block: |
+      [ -f "$HOME/.config/wsl-setup/bashrc.sh" ] && . "$HOME/.config/wsl-setup/bashrc.sh"

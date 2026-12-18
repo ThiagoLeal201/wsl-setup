@@ -1,0 +1,41 @@
+- name: Verifica nome e e-mail do git
+  ansible.builtin.assert:
+    that:
+      - git_user_name | length > 0
+      - git_user_email | length > 0
+    fail_msg: "Preencha git_user_name e git_user_email no config.yml."
+    quiet: true
+
+- name: Configurações globais do git
+  community.general.git_config:
+    scope: global
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+  loop:
+    - { name: user.name, value: "{{ git_user_name }}" }
+    - { name: user.email, value: "{{ git_user_email }}" }
+    - { name: init.defaultBranch, value: "{{ git_default_branch }}" }
+    - { name: pull.rebase, value: "true" }
+    - { name: fetch.prune, value: "true" }
+    - { name: core.autocrlf, value: "input" }
+  loop_control:
+    label: "{{ item.name }}"
+
+# Reaproveita o login do Windows (GitHub, Azure DevOps etc.) no git do Linux.
+- name: Procura o Git Credential Manager do Windows
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /mnt/c/Program Files/Git/ucrt64/bin/git-credential-manager.exe
+    - /mnt/c/Program Files/Git/mingw64/bin/git-credential-manager.exe
+    - /mnt/c/Program Files/Git/mingw64/libexec/git-core/git-credential-manager.exe
+  register: gcm_stat
+
+- name: Usa o Git Credential Manager do Windows
+  vars:
+    gcm_path: "{{ gcm_stat.results | selectattr('stat.exists') | map(attribute='item') | first }}"
+  community.general.git_config:
+    scope: global
+    name: credential.helper
+    value: '{{ gcm_path | replace(" ", "\\ ") }}'
+  when: gcm_stat.results | selectattr('stat.exists') | list | length > 0

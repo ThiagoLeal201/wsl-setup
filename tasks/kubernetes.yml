@@ -1,0 +1,56 @@
+- name: Repositório apt do Kubernetes
+  become: true
+  ansible.builtin.deb822_repository:
+    name: kubernetes
+    types: deb
+    uris: "https://pkgs.k8s.io/core:/stable:/{{ kubernetes_version }}/deb/"
+    suites: /
+    signed_by: "https://pkgs.k8s.io/core:/stable:/{{ kubernetes_version }}/deb/Release.key"
+
+- name: Instala kubectl
+  become: true
+  ansible.builtin.apt:
+    name: kubectl
+    state: present
+    update_cache: true
+
+- name: Instala ferramentas via GitHub releases
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/tasks/github_release.yml"
+  loop: "{{ kubernetes_tools }}"
+  loop_control:
+    loop_var: tool
+    label: "{{ tool.name }}"
+
+- name: Cria ~/.kube
+  ansible.builtin.file:
+    path: "{{ user_home }}/.kube"
+    state: directory
+    mode: "0700"
+
+- name: Verifica kubeconfig do Windows
+  ansible.builtin.stat:
+    path: "{{ windows_home }}/.kube/config"
+  register: win_kubeconfig
+
+- name: Verifica kubeconfig do Linux
+  ansible.builtin.stat:
+    path: "{{ user_home }}/.kube/config"
+    follow: false
+  register: linux_kubeconfig
+
+- name: Liga ~/.kube/config ao kubeconfig do Windows
+  ansible.builtin.file:
+    src: "{{ windows_home }}/.kube/config"
+    dest: "{{ user_home }}/.kube/config"
+    state: link
+  when:
+    - kubeconfig_link_windows
+    - win_kubeconfig.stat.exists
+    - not linux_kubeconfig.stat.exists or linux_kubeconfig.stat.islnk
+
+- name: Aviso sobre o kubeconfig
+  ansible.builtin.debug:
+    msg: >-
+      Não existe {{ windows_home }}/.kube/config ainda; o link não foi criado.
+      Rode o playbook de novo (--tags kubernetes) depois de configurar um cluster.
+  when: kubeconfig_link_windows and not win_kubeconfig.stat.exists
