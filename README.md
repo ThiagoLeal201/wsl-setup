@@ -15,18 +15,24 @@ wsl-setup/
 │       └── tasks/           wsl.conf, login do git do Windows, kubeconfig do Windows
 └── linux/                   Caso 2: Linux puro (Ubuntu/Debian); também é a base do WSL
     ├── bootstrap.sh
-    ├── config.yml
+    ├── config.yml           valores padrão (versionado)
+    ├── config.local.yml.example   modelo para seus valores pessoais
     └── tasks/               base, git, shell, kubernetes, terraform, cloud
 ```
 
 Tudo pode ser rodado de novo: cada passo pula o que já está feito.
+
+**Valores pessoais** (nome/e-mail do git, CLIs de cloud...) ficam em `config.local.yml`,
+que o git ignora e que sobrescreve o `config.yml`. Assim o repositório fica genérico
+e cada máquina guarda só os próprios dados.
 
 ---
 
 ## Caso 1: Windows + WSL
 
 1. Baixe o repositório no Windows (`git clone` ou "Download ZIP" no GitHub).
-2. Ajuste `linux/config.yml` (nome/e-mail do git, o que instalar) e, se quiser, `windows/wsl/config.yml`.
+2. (Opcional) Ajuste o que instalar em `linux/config.yml` / `windows/wsl/config.yml`.
+   O nome/e-mail do git é lido do git do Windows; o usuário do Windows é detectado sozinho.
 3. No PowerShell, **dentro da pasta do repositório**:
 
    ```powershell
@@ -39,18 +45,19 @@ Tudo pode ser rodado de novo: cada passo pula o que já está feito.
    | 2. `install-wsl.ps1` | WSL 2 e Ubuntu 24.04; pede para você criar **usuário e senha** do Linux |
    | 3. `configure-terminal.ps1` | Linux como terminal padrão (Windows Terminal e VS Code) e atalho **VS Code (Ubuntu)** |
    | 4. Cópia do repositório | Copia o repositório para `~/wsl-setup` no Linux (mantendo o remote do git) |
-   | 5. `wsl/bootstrap.sh` | Configura o Linux: `linux/` + extras do WSL; pede a **senha do sudo** |
+   | 5. Config local | Cria `linux/config.local.yml` com nome/e-mail do git do Windows (se não existir) |
+   | 6. `wsl/bootstrap.sh` | Configura o Linux: `linux/` + extras do WSL; pede a **senha do sudo** |
 
    > Em um Windows **sem WSL**, a etapa 2 instala o WSL e pede para **reiniciar**.
    > Depois de reiniciar, rode o mesmo comando de novo: ele continua de onde parou.
 
-   Opções: `-Distro Ubuntu-26.04` (outra distro), `-SkipLinux` (para antes da etapa 5),
+   Opções: `-Distro Ubuntu-26.04` (outra distro), `-SkipLinux` (para antes da etapa 6),
    `-LinuxRepoDir <pasta>` (destino no Linux, padrão `wsl-setup`).
 
-Para reaplicar só a parte do Linux depois, no terminal Ubuntu:
+Para reaplicar só a parte do Linux depois, no terminal Ubuntu (na pasta do repositório):
 
 ```bash
-cd ~/wsl-setup/windows/wsl && bash bootstrap.sh
+cd windows/wsl && bash bootstrap.sh
 ```
 
 ### Extras do WSL (`windows/wsl/`)
@@ -66,7 +73,8 @@ cd ~/wsl-setup/windows/wsl && bash bootstrap.sh
 ```bash
 git clone <url-do-repo> ~/wsl-setup
 cd ~/wsl-setup/linux
-vim config.yml          # nome/e-mail do git e o que instalar
+cp config.local.yml.example config.local.yml
+vim config.local.yml    # seu nome/e-mail do git (e o que mais quiser mudar)
 bash bootstrap.sh       # pede a senha do sudo
 ```
 
@@ -104,3 +112,7 @@ Inclua um item em `kubernetes_tools` no `linux/config.yml` (`TAG` e `ARCH` são 
 
 `configure-terminal.ps1` salva uma cópia de cada `settings.json` (Windows Terminal e VS Code)
 como `settings.json.bak-<data>` antes de alterar.
+
+## Licença
+
+[MIT](LICENSE)

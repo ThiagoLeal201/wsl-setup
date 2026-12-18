@@ -1,10 +1,11 @@
 # Configuração padrão do usuário Linux (Ubuntu/Debian).
-# Ajuste os valores e rode: bash bootstrap.sh
+# Valores pessoais vão em config.local.yml (ignorado pelo git), que sobrescreve
+# este arquivo. Veja config.local.yml.example. Depois: bash bootstrap.sh
 # No WSL, os extras do Windows ficam em windows/wsl/config.yml.
 
 # --- Git ------------------------------------------------------------------
-git_user_name: ""          # obrigatório
-git_user_email: ""          # obrigatório
+git_user_name: ""          # obrigatório: defina no config.local.yml
+git_user_email: ""         # obrigatório: defina no config.local.yml
 git_default_branch: main
 
 # --- Pacotes base (apt) ---------------------------------------------------

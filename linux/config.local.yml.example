@@ -1,0 +1,8 @@
+# Copie para config.local.yml (ignorado pelo git) e ajuste.
+# Qualquer variável do config.yml pode ser sobrescrita aqui.
+git_user_name: "Seu Nome"
+git_user_email: "seu-email@example.com"
+
+# Exemplos:
+# install_aws_cli: true
+# kubernetes_version: "v1.35"

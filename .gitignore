@@ -1,0 +1,3 @@
+# Valores pessoais (nome, e-mail, usuário do Windows...)
+config.local.yml
+*.retry

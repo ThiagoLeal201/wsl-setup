@@ -3,7 +3,9 @@
     that:
       - git_user_name | length > 0
       - git_user_email | length > 0
-    fail_msg: "Preencha git_user_name e git_user_email no config.yml."
+    fail_msg: >-
+      Defina git_user_name e git_user_email em linux/config.local.yml
+      (copie de linux/config.local.yml.example).
     quiet: true
 
 - name: Configurações globais do git

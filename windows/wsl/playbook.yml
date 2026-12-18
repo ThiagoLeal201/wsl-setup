@@ -7,6 +7,7 @@
 
   vars_files:
     - config.yml
+    - [config.local.yml, config.yml]
 
   vars:
     user_home: "{{ ansible_env.HOME }}"
@@ -18,6 +19,21 @@
         that: "'microsoft' in ansible_kernel | lower"
         fail_msg: "Isto não é um WSL. Em Linux puro, use só linux/bootstrap.sh."
         quiet: true
+      tags: [always]
+
+    - name: Detecta o usuário do Windows
+      ansible.builtin.command: /mnt/c/Windows/System32/cmd.exe /c "echo %USERNAME%"
+      args:
+        chdir: /mnt/c
+      register: win_user_cmd
+      changed_when: false
+      when: not windows_user
+      tags: [always]
+
+    - name: Usa o usuário do Windows detectado
+      ansible.builtin.set_fact:
+        windows_user: "{{ win_user_cmd.stdout | trim }}"
+      when: not windows_user
       tags: [always]
 
   tasks:

@@ -7,6 +7,8 @@
 
   vars_files:
     - config.yml
+    # Opcional: valores pessoais fora do git (se não existir, recarrega o config.yml).
+    - [config.local.yml, config.yml]
 
   vars:
     user_home: "{{ ansible_env.HOME }}"

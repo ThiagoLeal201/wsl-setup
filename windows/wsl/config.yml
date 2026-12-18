@@ -1,6 +1,8 @@
 # Extras do WSL, aplicados depois da configuração de linux/config.yml.
+# Pode sobrescrever estes valores em config.local.yml (ignorado pelo git).
 
 # Usuário do Windows (para achar C:\Users\<usuario> em /mnt/c).
+# Vazio = detecta sozinho.
 windows_user: ""
 
 # Usa o login do Windows (GitHub, Azure DevOps etc.) no git do Linux,
