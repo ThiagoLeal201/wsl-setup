@@ -1,10 +1,58 @@
 # wsl-setup
 
-Configuração padrão do usuário Linux no WSL (Ubuntu), via Ansible rodando em `localhost`.
+Configuração padrão de uma máquina Windows para desenvolver no Linux (WSL + Ubuntu).
 
-## O que instala
+```
+wsl-setup/
+├── windows/   1º  PowerShell no Windows: programas, WSL, Ubuntu e terminal padrão
+└── linux/     2º  Ansible dentro do Ubuntu: pacotes, git, shell, kubernetes, terraform, cloud
+```
 
-| Grupo (tag) | Conteúdo |
+As duas partes podem ser usadas separadamente:
+
+- **Máquina nova:** `windows/` e depois `linux/`.
+- **WSL já existente:** só `linux/`.
+
+Tudo pode ser rodado de novo: cada passo pula o que já está feito.
+
+---
+
+## Caso 1: máquina nova (começa pelo Windows)
+
+1. Baixe o repositório no Windows (`git clone` ou "Download ZIP" no GitHub).
+2. No PowerShell, **dentro da pasta do repositório**:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\windows\setup.ps1
+   ```
+
+   | Etapa | Script | O que faz |
+   |---|---|---|
+   | 1 | `install-apps.ps1` | Windows Terminal, VS Code + extensão WSL e Git for Windows (via winget) |
+   | 2 | `install-wsl.ps1` | WSL 2 e Ubuntu 24.04; pede para você criar **usuário e senha** do Linux |
+   | 3 | `configure-terminal.ps1` | Linux como terminal padrão (Windows Terminal e VS Code) e atalho **VS Code (Ubuntu)** |
+   | 4 | `setup.ps1` | Copia o repositório para `~/wsl-setup` dentro do Linux (mantendo o remote do git) |
+
+   > Em um Windows **sem WSL**, a etapa 2 instala o WSL e pede para **reiniciar**.
+   > Depois de reiniciar, rode o mesmo comando de novo: ele continua de onde parou.
+
+3. Abra o **Windows Terminal** (já abre no Ubuntu) e siga o caso 2.
+
+Para usar outra distro: `.\windows\setup.ps1 -Distro Ubuntu-26.04`.
+
+## Caso 2: configurar o Linux (WSL já existe)
+
+Dentro do Ubuntu. O repositório tem que estar **no Linux** (ex.: `~/wsl-setup`), não em `/mnt/c`:
+lá é mais rápido, e o Ansible ignora o `ansible.cfg` em pastas do Windows.
+
+```bash
+git clone <url-do-repo> ~/wsl-setup    # se ainda não estiver lá
+cd ~/wsl-setup/linux
+vim config.yml          # nome/e-mail do git e o que instalar
+bash bootstrap.sh       # pede a senha do sudo
+```
+
+| Tag | Conteúdo |
 |---|---|
 | `base` | `apt upgrade`, pacotes essenciais (build-essential, curl, jq, unzip, vim...), `~/.local/bin` |
 | `wsl` | `/etc/wsl.conf`: systemd, usuário padrão, integração com o Windows (`code .`, `explorer.exe .`) |
@@ -14,43 +62,14 @@ Configuração padrão do usuário Linux no WSL (Ubuntu), via Ansible rodando em
 | `terraform` | `terraform` (repo da HashiCorp) |
 | `cloud` | AWS CLI, Azure CLI e/ou gcloud, conforme ligado no `config.yml` |
 
-## Uso
-
-Clone **dentro do Linux** (ex.: `~/wsl-setup`), não em `/mnt/c`: lá é mais rápido e o
-Ansible ignora o `ansible.cfg` em pastas com permissão de escrita para todos, como `/mnt/c`.
-
-```bash
-git clone <url-do-repo> ~/wsl-setup
-cd ~/wsl-setup
-vim config.yml          # preencha git_user_name / git_user_email e ligue o que quiser
-bash bootstrap.sh       # pede a senha do sudo
-```
-
-Pode rodar quantas vezes quiser: só aplica o que mudou.
-
 ```bash
 bash bootstrap.sh --tags kubernetes   # só uma parte
 bash bootstrap.sh --check --diff      # mostra o que mudaria, sem aplicar
 ```
 
-## Lado Windows: Linux como terminal padrão
+### Adicionar uma ferramenta do GitHub
 
-`windows/configure-terminal.ps1` (roda no PowerShell, sem admin, pode repetir):
-
-- Windows Terminal: perfil **Ubuntu** como padrão, abrindo no `~` do Linux; perfis WSL duplicados ficam ocultos
-- Windows Terminal como aplicativo de terminal padrão do Windows
-- VS Code: terminal integrado padrão = Ubuntu (WSL)
-- Atalho **VS Code (Ubuntu)** no Menu Iniciar, que abre o VS Code já conectado ao WSL
-
-```powershell
-powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu-24.04\home\$env:USERNAME\wsl-setup\windows\configure-terminal.ps1
-```
-
-Antes de alterar, ele salva uma cópia de cada `settings.json` como `settings.json.bak-<data>`.
-
-## Adicionar uma ferramenta do GitHub
-
-Inclua um item em `kubernetes_tools` no `config.yml` (`TAG` e `ARCH` são substituídos):
+Inclua um item em `kubernetes_tools` no `linux/config.yml` (`TAG` e `ARCH` são substituídos):
 
 ```yaml
   - name: kubectx
@@ -59,3 +78,8 @@ Inclua um item em `kubernetes_tools` no `config.yml` (`TAG` e `ARCH` são substi
     binary_in_archive: kubectx
     version_args: --version
 ```
+
+## Backups
+
+`configure-terminal.ps1` salva uma cópia de cada `settings.json` (Windows Terminal e VS Code)
+como `settings.json.bak-<data>` antes de alterar.

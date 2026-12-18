@@ -4,8 +4,8 @@
 #   - VS Code: terminal integrado padrao = Ubuntu (WSL)
 #   - Atalho "VS Code (Ubuntu)" no Menu Iniciar, abrindo o VS Code direto no WSL
 #
-# Uso (PowerShell, sem admin):
-#   powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu-24.04\home\<usuario>\wsl-setup\windows\configure-terminal.ps1
+# Uso (PowerShell, sem admin; normalmente chamado pelo setup.ps1):
+#   powershell -ExecutionPolicy Bypass -File .\windows\configure-terminal.ps1 [-Distro Ubuntu-24.04]
 #
 # Pode rodar de novo quando quiser. Faz backup (.bak-<data>) antes de alterar cada settings.json.
 # Arquivo mantido em ASCII de proposito: o PowerShell 5.1 le .ps1 sem BOM como ANSI.
@@ -31,9 +31,16 @@ function Read-JsonFile([string]$Path) {
     catch { throw "Nao consegui ler $Path como JSON (tem comentarios?). Ajuste manualmente. $_" }
 }
 
+# So escreve (e so faz backup) se o conteudo mudou.
 function Write-JsonFile([string]$Path, $Object) {
-    if (Test-Path $Path) { Copy-Item $Path "$Path.bak-$stamp" }
-    [IO.File]::WriteAllText($Path, ($Object | ConvertTo-Json -Depth 32), $utf8NoBom)
+    $json = $Object | ConvertTo-Json -Depth 32
+    if (Test-Path $Path) {
+        $current = ((Get-Content $Path -Raw -Encoding UTF8) | ConvertFrom-Json) | ConvertTo-Json -Depth 32
+        if ($current -eq $json) { return $false }
+        Copy-Item $Path "$Path.bak-$stamp"
+    }
+    [IO.File]::WriteAllText($Path, $json, $utf8NoBom)
+    return $true
 }
 
 function Set-Prop($Object, [string]$Name, $Value) {
@@ -67,8 +74,8 @@ if (Test-Path $wtPath) {
     $sources = @(@($wt.disabledProfileSources) + 'Windows.Terminal.Wsl' | Where-Object { $_ } | Select-Object -Unique)
     Set-Prop $wt 'disabledProfileSources' $sources
 
-    Write-JsonFile $wtPath $wt
-    Write-Host "[ok] Windows Terminal: perfil padrao 'Ubuntu' ($Distro, inicia em ~)"
+    $changed = Write-JsonFile $wtPath $wt
+    Write-Host ("[ok] Windows Terminal: perfil padrao 'Ubuntu' ($Distro, inicia em ~)" + $(if (-not $changed) { ' - sem mudancas' }))
 } else {
     Write-Host "[--] Windows Terminal nao encontrado; pulando."
 }
@@ -97,15 +104,18 @@ if (Test-Path $vsDir) {
     Set-Prop $vs 'terminal.integrated.defaultProfile.windows' 'Ubuntu (WSL)'
     Set-Prop $vs 'terminal.integrated.defaultProfile.linux' 'bash'
 
-    Write-JsonFile $vsPath $vs
-    Write-Host "[ok] VS Code: terminal integrado padrao = Ubuntu (WSL)"
+    $changed = Write-JsonFile $vsPath $vs
+    Write-Host ("[ok] VS Code: terminal integrado padrao = Ubuntu (WSL)" + $(if (-not $changed) { ' - sem mudancas' }))
 } else {
     Write-Host "[--] VS Code nao encontrado; pulando."
 }
 
 # Atalho no Menu Iniciar que abre o VS Code direto no Linux.
-$codeExe = Join-Path $env:LOCALAPPDATA 'Programs\Microsoft VS Code\Code.exe'
-if (Test-Path $codeExe) {
+$codeExe = @(
+    (Join-Path $env:LOCALAPPDATA 'Programs\Microsoft VS Code\Code.exe'),
+    (Join-Path $env:ProgramFiles 'Microsoft VS Code\Code.exe')
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($codeExe) {
     $shell = New-Object -ComObject WScript.Shell
     $lnkPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'VS Code (Ubuntu).lnk'
     $lnk = $shell.CreateShortcut($lnkPath)
